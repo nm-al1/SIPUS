@@ -102,7 +102,7 @@ const screens = [
     '/petugas',
     'Akun petugas',
     'Akun petugas',
-    'Tambah akun untuk petugas perpustakaan lain.',
+    'Kelola akun petugas dan admin perpustakaan.',
     UserCog,
     ['users'],
   ],
@@ -179,7 +179,7 @@ function Workspace({ screen }) {
           id="staff-menu"
         >
           <nav aria-label="Ruang petugas">
-            {screens.map(([url, label, , , Icon]) => (
+            {screens.filter(([url]) => url !== '/petugas' || data?.[0]?.role === 'admin').map(([url, label, , , Icon]) => (
               <NavLink to={url} key={url} onClick={() => setMenuOpen(false)}>
                 <Icon size={19} aria-hidden="true" />
                 {label}
@@ -189,7 +189,7 @@ function Workspace({ screen }) {
           <div className="account">
             <div>
               <b>{data?.[0].name || 'Ruang petugas'}</b>
-              <small>Petugas perpustakaan</small>
+              <small>{data?.[0]?.role === 'admin' ? 'Admin perpustakaan' : 'Petugas perpustakaan'}</small>
             </div>
             <button type="button" onClick={logout}>
               <LogOut size={17} aria-hidden="true" />

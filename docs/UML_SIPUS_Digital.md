@@ -38,6 +38,7 @@ Dokumen ini menggambarkan sistem yang sudah berjalan di repo, bukan lagi rancang
 | A-09 | Pengingat dijadwalkan satu hari sekolah sebelum jatuh tempo, mulai pukul 09.00 WITA. Status **Diproses** berarti gateway menerima permintaan; **Diterima** dicatat petugas setelah melihat pesan di HP penerima. |
 | A-10 | Presensi hanya untuk siswa aktif dan tercatat sekali per hari (WITA). Monitor dibuka petugas dengan sesi khusus `kiosk` yang ditolak di semua rute petugas lain. |
 | A-11 | Login ditahan 15 menit setelah 10 kali gagal untuk email yang sama. |
+| A-12 | Hanya peran `admin` yang mengelola akun petugas (buat akun, pilih peran, ganti sandi). Admin pertama dibuat dengan script `create-admin.js`. |
 
 ## 3. Use case diagram
 
@@ -159,7 +160,7 @@ UC_Terima ..> UC_Status : <<extend>>\n[sudah dicek di HP]
 | Scan ISBN | Sesi petugas | Buku terdaftar terbuka; ISBN baru mengisi form | Data internet kosong atau offline: isi manual |
 | Pengingat | Siswa aktif, nomor siap, pinjaman terbuka | Pesan diproses gateway dan tercatat | Gagal (bisa kirim ulang), Dilewati bila sudah jatuh tempo |
 | Laporan | Sesi petugas | Pratinjau, cetak A4 dengan kop di setiap halaman, Excel kehadiran | Tidak ada data pada periode |
-| Akun petugas | Sesi petugas | Akun baru langsung bisa login | Email sudah dipakai, sandi < 8 karakter |
+| Akun petugas | Sesi admin | Akun baru langsung bisa login; ganti sandi mencabut sesi lama | Bukan admin (403), email sudah dipakai, sandi < 8 karakter |
 
 ## 4. Activity diagram
 

@@ -841,9 +841,12 @@ test('presensi kiosk mencatat sekali per hari dan masuk laporan serta Excel', as
   assert.deepEqual(sheet.rows.map((r) => r.values.slice(2)), [['NIS', 'Nama', 'Kelas'], ['HADIR1', 'Siswa HADIR1', 'X']]);
 });
 
-test('petugas login dapat membuat akun petugas baru yang langsung bisa masuk', async () => {
+test('hanya admin yang membuat akun, akun baru langsung bisa masuk, reset sandi mencabut sesi', async () => {
   const account = { name: 'Petugas Baru', email: 'Baru@Local.test', password: 'sandi-baru-1' };
   assert.equal((await call('/users', 'POST', account, null)).status, 401);
+  assert.equal((await call('/users', 'POST', account)).status, 403);
+  assert.equal((await call('/users')).status, 403);
+  await pool.execute("UPDATE users SET role='admin' WHERE email='test@local'");
   const created = await call('/users', 'POST', account);
   assert.equal(created.status, 201);
   assert.deepEqual(created.data, { id: created.data.id, name: 'Petugas Baru', email: 'baru@local.test', role: 'petugas' });
@@ -856,6 +859,18 @@ test('petugas login dapat membuat akun petugas baru yang langsung bisa masuk', a
   const login = await call('/login', 'POST', { email: 'baru@local.test', password: 'sandi-baru-1' }, null);
   assert.equal(login.status, 200);
   assert.equal((await call('/me', 'GET', undefined, login.data.token)).data.name, 'Petugas Baru');
+  const officer = login.data.token;
+  assert.equal((await call('/users', 'GET', undefined, officer)).status, 403);
+  assert.equal((await call('/users/' + created.data.id + '/password', 'PUT', { password: 'sandi-curian-1' }, officer)).status, 403);
+  assert.equal((await call('/users', 'POST', { ...account, email: 'peran@local.test', role: 'dewa' })).status, 400);
+  const admin2 = await call('/users', 'POST', { name: 'Admin Dua', email: 'admin2@local.test', password: 'sandi-admin-2', role: 'admin' });
+  assert.equal(admin2.data.role, 'admin');
+  assert.equal((await call('/users/' + created.data.id + '/password', 'PUT', { password: 'pendek' })).status, 400);
+  assert.equal((await call('/users/999999/password', 'PUT', { password: 'sandi-baru-99' })).status, 404);
+  assert.equal((await call('/users/' + created.data.id + '/password', 'PUT', { password: 'sandi-baru-2' })).status, 200);
+  assert.equal((await call('/me', 'GET', undefined, officer)).status, 401);
+  assert.equal((await call('/login', 'POST', { email: 'baru@local.test', password: 'sandi-baru-1' }, null)).status, 401);
+  assert.equal((await call('/login', 'POST', { email: 'baru@local.test', password: 'sandi-baru-2' }, null)).status, 200);
 });
 
 test('pinjam beberapa judul sekaligus mengikuti sisa kuota, stok, dan gagal semua bila satu item gagal', async () => {

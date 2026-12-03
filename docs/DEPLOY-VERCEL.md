@@ -34,6 +34,10 @@ $env:TARGET_DATABASE_URL="mysql://<user>:<password>@<host>:4000/perpusku_db"; no
 
 Script menyalin akun petugas, kelas, siswa, buku, kalender, pinjaman, pengingat, dan presensi. Sesi login tidak ikut disalin. Jika user TiDB mengandung titik (misalnya `xxxx.root`), tetap tulis apa adanya. Jika password mengandung `@` atau `:`, ganti dengan `%40` atau `%3A`.
 
+### Buat akun admin di TiDB
+
+Masih di jendela dengan variabel TiDB (langkah 2), jalankan `node scripts/create-admin.js email@sekolah "Nama Admin"`. Kata sandi diminta lewat prompt dan tidak tersimpan di riwayat. Akun yang sudah ada dengan email itu dijadikan admin dan sandinya diganti.
+
 ## 4. Buat project Vercel
 
 1. Push repo ke GitHub (sudah ada di `nm-al1/SIPUS`).

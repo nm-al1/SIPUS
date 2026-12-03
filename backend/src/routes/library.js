@@ -622,26 +622,45 @@ async function importMembers(req, res) {
   res.json(result);
 }
 router.post('/members/import/:action(preview|commit)', sheetUpload, wrap(importMembers));
+// Only an admin manages officer accounts; there is no public sign-up. The first admin comes from scripts/create-admin.js.
+const requireAdmin = (req) => check(req.user.role === 'admin', 'Hanya admin yang dapat mengelola akun petugas.', 403);
+function newPassword(value) {
+  const password = typeof value === 'string' ? value : '';
+  check(password.length >= 8 && password.length <= 72, 'Kata sandi minimal 8 karakter.');
+  return password;
+}
 router.get('/users', wrap(async (req, res) => {
+  requireAdmin(req);
   res.json(await rows('SELECT id,name,email,role,created_at FROM users ORDER BY name,id'));
 }));
-// Any signed-in officer can add another officer account; there is no public sign-up.
 router.post('/users', wrap(async (req, res) => {
+  requireAdmin(req);
   const name = str(req.body.name, 100, 'Nama petugas');
   const email = str(req.body.email, 100, 'Email').toLowerCase();
   check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Email tidak valid.');
-  const password = typeof req.body.password === 'string' ? req.body.password : '';
-  check(password.length >= 8 && password.length <= 72, 'Kata sandi minimal 8 karakter.');
+  const role = req.body.role ?? 'petugas';
+  check(['admin', 'petugas'].includes(role), 'Peran tidak valid.');
+  const password = newPassword(req.body.password);
   try {
     const result = await rows(
-      "INSERT INTO users(name,email,password,role) VALUES(?,?,?,'petugas')",
-      [name, email, await bcrypt.hash(password, 10)],
+      'INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)',
+      [name, email, await bcrypt.hash(password, 10), role],
     );
-    res.status(201).json({ id: result.insertId, name, email, role: 'petugas' });
+    res.status(201).json({ id: result.insertId, name, email, role });
   } catch (error) {
     check(error.code !== 'ER_DUP_ENTRY', 'Email sudah terdaftar.', 409);
     throw error;
   }
+}));
+router.put('/users/:id/password', wrap(async (req, res) => {
+  requireAdmin(req);
+  const id = integer(req.params.id, 1);
+  const password = newPassword(req.body.password);
+  const result = await rows('UPDATE users SET password=? WHERE id=?', [await bcrypt.hash(password, 10), id]);
+  check(result.affectedRows, 'Akun tidak ditemukan.', 404);
+  // A reset logs the account out everywhere so a leaked old password stops working at once.
+  await rows('DELETE FROM sessions WHERE user_id=?', [id]);
+  res.json({ ok: true });
 }));
 router.post('/members', wrap(saveMember));
 router.put('/members/:id', wrap(saveMember));

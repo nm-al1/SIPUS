@@ -64,6 +64,7 @@ Perpusku/
 │   │   ├── demo.js              # Data contoh: 15 buku asli, 10 siswa, skenario pinjaman
 │   │   ├── demo-wa.js           # Uji kirim pengingat ke nomor penguji
 │   │   ├── copy-db.js           # Salin data laptop ke database online
+│   │   ├── create-admin.js      # Buat admin pertama atau jadikan akun admin
 │   │   └── launch.js            # Menjalankan server dan membuka browser
 │   ├── test/library.test.js     # Pengujian API end-to-end
 │   └── database.sql             # Skema dasar (skema lengkap dibuat setup.js)
