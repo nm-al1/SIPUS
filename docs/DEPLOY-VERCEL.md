@@ -42,7 +42,7 @@ Masih di jendela dengan variabel TiDB (langkah 2), jalankan `node scripts/create
 
 1. Push repo ke GitHub (sudah ada di `nm-al1/SIPUS`).
 2. Di vercel.com, pilih **Add New → Project**, impor repo, dan biarkan **Root Directory** di akar repo. `vercel.json` sudah mengatur build dan output.
-3. Di **Storage**, buat **Blob store** dan hubungkan ke project. Vercel otomatis menambah `BLOB_READ_WRITE_TOKEN`.
+3. Di **Storage**, buat **Blob store** (akses **Public**, region **Singapore – sin1**) dan hubungkan ke project. Centang **Add a read-write token env var**; tanpa centang ini Vercel tidak membuat `BLOB_READ_WRITE_TOKEN` dan unggah sampul tetap mati. Setelah itu **Redeploy** produksi supaya token terbaca.
 4. Di **Settings → Environment Variables**, isi:
 
 | Nama | Nilai |

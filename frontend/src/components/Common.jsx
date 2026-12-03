@@ -241,7 +241,7 @@ function TableContents({ headers, rows, empty = 'Belum ada data.', label, printH
             rows.map(({ id, cells }) => (
               <tr key={id}>
                 {cells.map((v, i) => (
-                  <td key={i}>{v}</td>
+                  <td key={i} data-label={headers[i]}>{v}</td>
                 ))}
               </tr>
             ))
