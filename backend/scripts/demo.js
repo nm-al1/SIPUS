@@ -85,7 +85,7 @@ async function seedLoan(db, userId, scenario) {
   );
 }
 
-// Real collection photographed at the partner library; codes are temporary until ISBNs are recorded.
+// Real collection photographed at the partner library; BK codes are temporary until ISBNs are recorded.
 async function seedBooks(db) {
   const books = [
     ['BK-001', 'Ensiklopedia Kewarganegaraan Jilid 6', 'Tim Penyusun', 'Ensiklopedia', 'B-01'],
@@ -102,7 +102,7 @@ async function seedBooks(db) {
     ['BK-012', 'Ensiklopedia Teknik Informasi dan Telekomunikasi: Seri Internet', 'Asrori', 'Ensiklopedia', 'B-01'],
     ['BK-013', 'Ensiklopedia Teknologi Informasi dan Komunikasi: Perangkat Lunak', 'Agung Kurniawan', 'Ensiklopedia', 'B-01'],
     ['BK-014', 'Ensiklopedia Pahlawan Indonesia Jilid 2', 'Wahidah Idrus, S.Pd., dkk.', 'Ensiklopedia', 'B-01', 'Penerbit Jendela Puspita.'],
-    ['BK-015', 'Guru Aini', 'Andrea Hirata', 'Pendidikan dan Sastra', 'D-01', 'Novel pertama Trilogi Guru Aini. Penerbit Bentang.'],
+    ['978-602-291-686-4', 'Guru Aini', 'Andrea Hirata', 'Pendidikan dan Sastra', 'D-01', 'Novel pertama Trilogi Guru Aini. Penerbit Bentang.'],
   ];
   for (const [code, title, author, category, shelf, description = null] of books) {
     await db.execute(
