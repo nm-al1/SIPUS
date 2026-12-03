@@ -556,6 +556,9 @@ aside nav a.active,
   @apply flex h-18 items-center justify-between gap-3 bg-white px-8 text-[14px] text-sipus-muted;
   border-bottom: 1px solid var(--line);
 }
+.topline-links {
+  @apply flex gap-5;
+}
 .topline a {
   display: inline-flex;
   gap: 4px;

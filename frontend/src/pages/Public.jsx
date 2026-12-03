@@ -3,6 +3,7 @@ import BookCover from '../components/BookCover';
 import { animate } from 'motion/mini';
 import {
   Link,
+  Navigate,
   NavLink,
   useLocation,
   useNavigate,
@@ -105,7 +106,6 @@ function Header() {
               Beranda
             </NavLink>
             <NavLink to="/katalog">Katalog buku</NavLink>
-            <NavLink to="/presensi">Presensi</NavLink>
             <RulesLink />
           </nav>
           <Link className="btn staff-entry" to={staff.to}>
@@ -394,17 +394,18 @@ export function Login() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [passwordVisible, setPasswordVisible] = useState(false);
+  const kiosk = new URLSearchParams(location.search).get('lanjut') === '/presensi';
   async function login(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      const { token } = await api.post(
-        '/login',
-        Object.fromEntries(new FormData(e.currentTarget)),
-      );
-      sessionStorage.setItem('token', token);
-      navigate('/dashboard', { replace: true });
+      const { token } = await api.post('/login', {
+        ...Object.fromEntries(new FormData(e.currentTarget)),
+        kiosk,
+      });
+      sessionStorage.setItem(kiosk ? 'kioskToken' : 'token', token);
+      navigate(kiosk ? '/presensi' : '/dashboard', { replace: true });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -416,8 +417,10 @@ export function Login() {
       <section className="login page-enter" aria-labelledby="login-title">
         <header className="login-heading">
           <Brand />
-          <h1 id="login-title">Masuk petugas</h1>
-          <p>Kelola koleksi dan sirkulasi perpustakaan sekolah.</p>
+          <h1 id="login-title">{kiosk ? 'Buka monitor presensi' : 'Masuk petugas'}</h1>
+          <p>{kiosk
+            ? 'Login petugas untuk membuka monitor. Sesi ini hanya bisa mencatat kehadiran.'
+            : 'Kelola koleksi dan sirkulasi perpustakaan sekolah.'}</p>
         </header>
         <form onSubmit={login}>
           <Field label="Email">
@@ -466,6 +469,10 @@ export function Login() {
 
 // Kiosk on the library monitor: students scan or type their NIS on arrival.
 export function Attendance() {
+  if (!sessionStorage.getItem('kioskToken')) return <Navigate to="/login?lanjut=/presensi" replace />;
+  return <AttendanceKiosk />;
+}
+function AttendanceKiosk() {
   const input = useRef(null),
     [nis, setNis] = useState(''),
     [busy, setBusy] = useState(false),
@@ -486,7 +493,9 @@ export function Attendance() {
     setResult(null);
     setError('');
     try {
-      setResult(await api.post('/attendance', { nis }));
+      setResult(await api.post('/attendance', { nis }, {
+        headers: { Authorization: 'Bearer ' + sessionStorage.getItem('kioskToken') },
+      }));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -501,7 +510,7 @@ export function Attendance() {
         <header className="login-heading">
           <Brand />
           <h1 id="attendance-title">Presensi pengunjung</h1>
-          <p>Scan kartu atau ketik NIS, lalu tekan Enter.</p>
+          <p>Scan kartu atau ketik NIS, lalu tekan Enter. Monitor ini dibuka oleh petugas.</p>
         </header>
         <form onSubmit={submit}>
           <Field label="Nomor induk siswa">
@@ -518,9 +527,6 @@ export function Attendance() {
             </div>
           )}
           <Status error>{error}</Status>
-          <Link to="/" className="login-back">
-            <ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda
-          </Link>
         </form>
       </section>
     </main>

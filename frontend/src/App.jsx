@@ -202,9 +202,14 @@ function Workspace({ screen }) {
       <div className="workbody">
         <header className="topline">
           <span>Perpustakaan SMK Mutiara Ilmu Makassar</span>
-          <Link to="/katalog">
-            Lihat katalog <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
+          <span className="topline-links">
+            <a href="/login?lanjut=/presensi" target="_blank" rel="noopener">
+              Monitor presensi <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
+            <Link to="/katalog">
+              Lihat katalog <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </span>
         </header>
         <main className="workmain">
           <div className="workheading">

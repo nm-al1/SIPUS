@@ -1,206 +1,240 @@
-# UML SIPUS Digital
+# UML dan ERD SIPUS Digital
 
-Versi: 0.1 - Rancangan berdasarkan PRD 0.5  
-Tanggal: 9 November 2026  
-Mitra: Perpustakaan SMK Mutiara Ilmu  
-Status: bahan desain dan implementasi; belum merupakan bukti sistem telah berjalan.
+Versi: 1.0 · sesuai implementasi  
+Tanggal: 3 Desember 2026  
+Mitra: Perpustakaan SMK Mutiara Ilmu Makassar  
+Acuan: [PRD SIPUS Digital v1](PRD_SIPUS_Digital_v1.md)
 
-## 1. Acuan dan cara membaca
+Dokumen ini menggambarkan sistem yang sudah berjalan di repo, bukan lagi rancangan awal. Nama tabel, kolom, rute API, dan status mengikuti kode di `backend/` dan `frontend/`. Rancangan awal tersimpan di riwayat git (versi 0.1, 9 November 2026).
 
-Acuan: [PRD_SIPUS_Digital.md](https://chatgpt.com/library?file_id=libfile_82db407304348191872468597aeafd92&account_id=personal), versi dokumen 0.5 yang diperiksa pada 9 November 2026.
+## 1. Cara membaca
 
-Dokumen ini memisahkan kebutuhan yang telah disepakati dari usulan struktur kelas dan status. Diagram tidak menetapkan framework, engine database, penyedia WhatsApp, atau kebijakan yang masih terbuka. Class diagram merupakan model konseptual untuk dibahas, bukan DDL final.
+- Use case dan activity ditulis dalam **PlantUML**. Sequence, ERD, dan state ditulis dalam **Mermaid**.
+- Blok `plantuml` memerlukan renderer PlantUML (misalnya ekstensi VS Code atau plantuml.com). Blok `mermaid` tampil langsung di GitHub.
+- `<<include>>` menunjuk fungsi yang selalu dijalankan oleh use case utama. `<<extend>>` menunjuk perilaku tambahan yang hanya terjadi pada kondisi tertentu.
+- Semua use case petugas memerlukan sesi petugas yang valid (token sesi delapan jam). Login tidak diulang pada setiap operasi.
 
-- Use case dan activity ditulis dalam **PlantUML** agar memakai notasi UML asli: aktor, elips use case, batas sistem, aktivitas, serta node awal/akhir.
-- Sequence, class, dan state ditulis dalam **Mermaid**, sehingga dapat ditampilkan pada pembaca Markdown yang mendukung Mermaid.
-- Blok `plantuml` memerlukan renderer PlantUML atau ekstensi yang sesuai; sebagian pembaca Markdown akan menampilkannya sebagai teks kode.
-- **Activity diagram berbeda dengan flowchart.** Activity menggunakan aksi berbentuk persegi panjang membulat, keputusan dengan guard, node awal terisi, serta node akhir UML. Jajar genjang untuk input/output merupakan konvensi flowchart, bukan kewajiban pada activity UML.
-- Relasi `include` menunjuk dari use case utama ke fungsi yang selalu disertakan; `extend` menunjuk dari perilaku tambahan ke use case yang diperluas.
-- Login merupakan use case tersendiri. Sesi petugas yang valid merupakan **prasyarat** pengelolaan/transaksi, bukan pemanggilan login ulang pada setiap operasi.
-
-## 2. Aktor, lingkup, dan aturan
+## 2. Aktor dan aturan
 
 | Aktor | Interaksi |
 |---|---|
-| Siswa/peminjam | Membuka landing page dan katalog, presensi NIS, menerima pengingat WhatsApp; tanpa akun |
-| Petugas perpustakaan | Login/logout, data siswa dan kontak, buku/stok, transaksi, denda/riwayat, laporan, pemantauan pesan |
-| Layanan WhatsApp eksternal | Menerima permintaan pesan dan menyediakan hasil/status sesuai kemampuan layanan terpilih |
+| Siswa dan pengunjung | Membuka beranda dan katalog, mengisi presensi kunjungan dengan NIS, menerima pengingat WhatsApp. Tanpa akun. |
+| Petugas perpustakaan | Login, mengelola siswa, kelas, buku, akun petugas, peminjaman, pengembalian, denda, libur tambahan, pengingat, dan laporan. |
+| Kepala sekolah | Menerima laporan cetak dari petugas. Tidak memiliki akun. |
+| Penjadwal | Proses sistem yang menjalankan pengingat. Di server lokal berjalan tiap menit; di Vercel dipicu cron harian. |
+| Fonnte (gateway WhatsApp) | Menerima permintaan pesan dan mengembalikan hasil gateway. |
+| Open Library / Google Books | Sumber data judul, penulis, dan sampul saat ISBN belum terdaftar. |
 
-Kepala sekolah/yayasan menerima dokumen laporan dari petugas; tidak memiliki akun aplikasi dalam lingkup awal. Penjadwal merupakan proses internal sistem lokal, bukan pengguna manusia. Internet/komputer aktif merupakan prasyarat operasional pengiriman WA.
-
-| ID aturan | Keputusan yang digunakan |
+| ID | Aturan yang diterapkan |
 |---|---|
-| A-01 | Siswa tanpa akun; NIS tetap identitas. Nomor WhatsApp merupakan data kontak. |
-| A-02 | Masa pinjam lima hari sekolah, termasuk hari peminjaman sebagai hari ke-1. |
-| A-03 | Sabtu, Minggu, dan tanggal merah dilewati untuk masa pinjam maupun denda. |
-| A-04 | Setiap satu hari sekolah keterlambatan menambah Rp2.000 per buku. |
-| A-05 | Buku boleh diterima fisik, tetapi sistem tetap belum dikembalikan sebelum denda lunas. Siswa bertunggakan tidak boleh meminjam lagi. |
-| A-06 | Stok dikelola per judul; peminjaman mencatat jumlah. Kode unik per eksemplar tidak diwajibkan. |
-| A-07 | Simpan pinjaman/pengurangan stok dan pengembalian/penambahan stok secara atomik; stok tidak negatif atau bertambah dua kali. |
-| A-08 | Pengingat WA wajib otomatis dan benar-benar diterima pada demo. HTTP sukses atau log simulasi tidak mencukupi. |
-| A-09 | Operasional PJBL lokal; data siswa boleh dummy. Nomor demo memakai nomor penguji yang menyetujui pesan. |
-
-**Belum diputuskan:** denda setelah penerimaan fisik sebelum pelunasan, batas jumlah pinjaman, pengembalian/pembayaran sebagian, batas jam, libur sekolah selain tanggal merah, penanganan hilang/rusak, kewajiban nomor WA, dan alternatif siswa tanpa WA. H-1 hari sekolah pukul 09.00 WITA masih **usulan**. Jangan menafsirkan diagram sebagai persetujuan terhadap opsi tersebut.
+| A-01 | Siswa diidentifikasi dengan NIS. Petugas memproses transaksi; siswa tidak login. |
+| A-02 | Masa pinjam lima hari sekolah, termasuk hari pinjam bila hari sekolah. Sabtu, Minggu, libur nasional bawaan (2026–2027), dan libur tambahan dilewati. |
+| A-03 | Kuota maksimal tiga eksemplar yang masih dipegang, dijumlahkan dari semua transaksi aktif. Satu kali konfirmasi dapat berisi beberapa judul; tiap judul menjadi satu baris pinjaman dengan jatuh tempo sama. |
+| A-04 | Pinjaman baru diblokir jika ada pinjaman lewat jatuh tempo atau denda belum lunas, walaupun kuota tersisa. |
+| A-05 | Denda Rp2.000 × eksemplar × hari sekolah terlambat. Denda berhenti saat buku diterima fisik. |
+| A-06 | Stok berkurang saat pinjaman tersimpan. Tanpa denda, stok kembali saat buku diterima. Dengan denda, stok kembali setelah pelunasan. |
+| A-07 | Penyimpanan pinjaman beserta perubahan stok berjalan dalam satu transaksi database. Jika satu judul gagal, tidak ada yang tersimpan. Pengembalian berulang tidak menambah stok dua kali. |
+| A-08 | Perpanjangan dihitung per transaksi selama buku masih dipegang dan belum lewat jatuh tempo. Perubahan libur tambahan menghitung ulang pinjaman aktif yang belum lewat jatuh tempo. |
+| A-09 | Pengingat dijadwalkan satu hari sekolah sebelum jatuh tempo, mulai pukul 09.00 WITA. Status **Diproses** berarti gateway menerima permintaan; **Diterima** dicatat petugas setelah melihat pesan di HP penerima. |
+| A-10 | Presensi hanya untuk siswa aktif dan tercatat sekali per hari (WITA). Monitor dibuka petugas dengan sesi khusus `kiosk` yang ditolak di semua rute petugas lain. |
+| A-11 | Login ditahan 15 menit setelah 10 kali gagal untuk email yang sama. |
 
 ## 3. Use case diagram
 
-### 3.1 Layanan publik dan autentikasi
+### 3.1 Layanan publik
 
 ```plantuml
 @startuml
 left to right direction
-actor "Siswa" as Siswa
+actor "Siswa / pengunjung" as Siswa
 actor "Petugas" as Petugas
 rectangle "SIPUS Digital" {
-  usecase "Melihat landing page" as UC_Landing
+  usecase "Melihat beranda dan aturan pinjam" as UC_Beranda
   usecase "Mencari dan melihat katalog" as UC_Katalog
-  usecase "Melakukan presensi NIS" as UC_Presensi
-  usecase "Memvalidasi NIS" as UC_ValidasiNIS
+  usecase "Mengisi presensi kunjungan" as UC_Presensi
+  usecase "Memvalidasi NIS siswa aktif" as UC_NIS
   usecase "Login petugas" as UC_Login
   usecase "Logout petugas" as UC_Logout
 }
-Siswa -- UC_Landing
+Siswa -- UC_Beranda
 Siswa -- UC_Katalog
 Siswa -- UC_Presensi
-UC_Presensi ..> UC_ValidasiNIS : <<include>>
+UC_Presensi ..> UC_NIS : <<include>>
 Petugas -- UC_Login
 Petugas -- UC_Logout
+usecase "Membuka monitor presensi" as UC_Monitor
+Petugas -- UC_Monitor
+UC_Presensi ..> UC_Monitor : <<requires>>
 note bottom of UC_Presensi
-  NIS tidak terdaftar tidak menghasilkan presensi.
-  Riwayat pinjaman/denda bukan informasi publik.
+  Sekali per hari per siswa.
+  Hanya menampilkan nama, kelas, dan jam.
+  Sesi monitor tidak membuka ruang petugas.
 end note
 @enduml
 ```
 
-### 3.2 Operasional dan pengingat
+### 3.2 Operasional petugas
 
 ```plantuml
 @startuml
 left to right direction
 actor "Petugas" as Petugas
-actor "Siswa / penerima pesan" as Siswa
-actor "Layanan WhatsApp" as WA
+actor "Open Library /\nGoogle Books" as Katalog
 rectangle "SIPUS Digital" {
-  usecase "Mengelola siswa dan kontak WA" as UC_Siswa
+  usecase "Mengelola akun petugas" as UC_Akun
+  usecase "Mengelola kelas dan siswa" as UC_Siswa
+  usecase "Impor / ekspor Excel siswa" as UC_ExcelSiswa
   usecase "Mengelola buku dan stok" as UC_Buku
-  usecase "Memproses peminjaman" as UC_Pinjam
-  usecase "Memeriksa tunggakan dan stok" as UC_Syarat
+  usecase "Impor / ekspor Excel buku\ndan ZIP sampul" as UC_ExcelBuku
+  usecase "Scan ISBN" as UC_ISBN
+  usecase "Mengambil data buku\ndari internet" as UC_Internet
+  usecase "Memproses peminjaman\nbeberapa judul" as UC_Pinjam
+  usecase "Memeriksa status, tunggakan,\nkuota, dan stok" as UC_Syarat
   usecase "Menghitung jatuh tempo" as UC_Tempo
-  usecase "Memproses pengembalian" as UC_Kembali
+  usecase "Mengelola pinjaman aktif" as UC_Aktif
+  usecase "Mengubah perpanjangan" as UC_Panjang
+  usecase "Mengelola libur tambahan" as UC_Libur
+  usecase "Mencatat penerimaan buku" as UC_Terima
   usecase "Menghitung denda" as UC_Denda
   usecase "Mengonfirmasi pelunasan" as UC_Lunas
-  usecase "Melihat riwayat dan denda" as UC_Riwayat
-  usecase "Menyaring dan mencetak laporan" as UC_Laporan
-  usecase "Mengirim pengingat otomatis" as UC_Pengingat
-  usecase "Memeriksa kelayakan dan duplikasi" as UC_Layak
-  usecase "Memantau status pengiriman" as UC_Status
+  usecase "Membuat dan mencetak laporan" as UC_Laporan
+  usecase "Mengunduh Excel kehadiran" as UC_ExcelHadir
 }
+Petugas -- UC_Akun
 Petugas -- UC_Siswa
 Petugas -- UC_Buku
 Petugas -- UC_Pinjam
-Petugas -- UC_Kembali
-Petugas -- UC_Riwayat
+Petugas -- UC_Aktif
+Petugas -- UC_Terima
 Petugas -- UC_Laporan
-Petugas -- UC_Status
+UC_ExcelSiswa ..> UC_Siswa : <<extend>>
+UC_ExcelBuku ..> UC_Buku : <<extend>>
+UC_ISBN ..> UC_Buku : <<extend>>
+UC_Internet ..> UC_ISBN : <<extend>>\n[ISBN belum terdaftar]
+Katalog -- UC_Internet
 UC_Pinjam ..> UC_Syarat : <<include>>
 UC_Pinjam ..> UC_Tempo : <<include>>
-UC_Kembali ..> UC_Denda : <<include>>
-UC_Lunas ..> UC_Kembali : <<extend>>\n[denda > 0]
-UC_Pengingat ..> UC_Layak : <<include>>
-Siswa -- UC_Pengingat
-WA -- UC_Pengingat
-WA -- UC_Status
-note bottom of UC_Lunas
-  Jika belum lunas, pengembalian sistem belum selesai.
-  Peminjaman baru siswa bertunggakan ditolak.
-end note
-note bottom of UC_Pengingat
-  Dipicu penjadwal lokal sesuai konfigurasi.
-  H-1 hari sekolah pukul 09.00 WITA masih usulan.
-end note
-note top of UC_Siswa
-  Pengelolaan, transaksi, riwayat, laporan,
-  dan pemantauan memerlukan sesi petugas valid.
-end note
+UC_Panjang ..> UC_Aktif : <<extend>>
+UC_Libur ..> UC_Aktif : <<extend>>
+UC_Terima ..> UC_Denda : <<include>>
+UC_Lunas ..> UC_Terima : <<extend>>\n[denda > 0]
+UC_ExcelHadir ..> UC_Laporan : <<extend>>\n[jenis Kehadiran]
 @enduml
 ```
 
-### 3.3 Ringkasan skenario
-
-| Use case | Pemicu/prasyarat | Hasil berhasil | Alternatif utama |
-|---|---|---|---|
-| Presensi | Siswa memasukkan NIS | Tanggal/jam kunjungan tercatat | NIS tidak dikenal ditolak |
-| Peminjaman | Sesi petugas valid; siswa dan buku dipilih | Pinjaman tersimpan, jatuh tempo terbentuk, stok tersedia berkurang | Tunggakan, stok kurang, pembatalan, konflik penyimpanan |
-| Pengembalian | Sesi petugas valid; pinjaman aktif dipilih | Denda lunas bila ada; pengembalian dan stok tersimpan | Belum lunas tetap belum dikembalikan; hilang/rusak menunggu aturan |
-| Pengingat | Penjadwal aktif, pinjaman memenuhi jadwal | Pesan dikirim dan hasil dicatat sesuai bukti | Tidak layak, duplikat, layanan gagal, hasil belum diketahui |
-| Laporan | Sesi petugas valid; jenis/filter dipilih | Pratinjau dan hasil cetak sesuai filter | Tidak ada data atau petugas tidak mencetak |
-
-## 4. Activity diagram
-
-### 4.1 Presensi siswa
+### 3.3 Pengingat WhatsApp
 
 ```plantuml
 @startuml
-|Siswa|
-start
-:Memasukkan NIS;
-|SIPUS Digital|
-:Memvalidasi NIS terhadap data siswa;
-if (NIS terdaftar?) then (ya)
-  :Menyimpan tanggal dan jam kunjungan;
-  :Menampilkan presensi berhasil;
-else (tidak)
-  :Menampilkan peringatan NIS tidak ditemukan;
-endif
-stop
+left to right direction
+actor "Penjadwal" as Jadwal
+actor "Petugas" as Petugas
+actor "Fonnte" as WA
+actor "Siswa / wali" as Penerima
+rectangle "SIPUS Digital" {
+  usecase "Mengirim pengingat H-1" as UC_Kirim
+  usecase "Memeriksa kelayakan\ndan duplikasi" as UC_Layak
+  usecase "Melihat status pengiriman" as UC_Status
+  usecase "Mengirim ulang pesan gagal" as UC_Ulang
+  usecase "Menandai pesan diterima" as UC_Terima
+}
+Jadwal -- UC_Kirim
+UC_Kirim ..> UC_Layak : <<include>>
+UC_Kirim -- WA
+WA -- Penerima
+Petugas -- UC_Status
+UC_Ulang ..> UC_Status : <<extend>>\n[status Gagal]
+UC_Terima ..> UC_Status : <<extend>>\n[sudah dicek di HP]
 @enduml
 ```
 
-Input ulang berarti memulai percobaan presensi berikutnya. Kebijakan presensi berulang dan terminal yang diawasi petugas belum ditetapkan.
+### 3.4 Ringkasan skenario
 
-### 4.2 Peminjaman buku
+| Use case | Prasyarat | Hasil berhasil | Alternatif utama |
+|---|---|---|---|
+| Presensi | Petugas sudah membuka monitor dengan sesi `kiosk` | Kunjungan hari ini tercatat dengan jam WITA | Sudah tercatat hari ini; NIS tidak dikenal atau nonaktif ditolak |
+| Peminjaman | Sesi petugas; NIS valid dan layak | Semua judul di daftar tersimpan, stok berkurang, jatuh tempo terbentuk | Kuota terlampaui, stok kurang, tunggakan: tidak ada yang tersimpan |
+| Pinjaman aktif | Pinjaman belum diterima dan belum lewat jatuh tempo | Perpanjangan atau libur tambahan menggeser batas kembali | Pratinjau kedaluwarsa (409), lewat jatuh tempo ditolak |
+| Pengembalian | Pinjaman terbuka | Tanpa denda selesai; dengan denda menunggu pelunasan | Nominal pelunasan tidak sama ditolak |
+| Scan ISBN | Sesi petugas | Buku terdaftar terbuka; ISBN baru mengisi form | Data internet kosong atau offline: isi manual |
+| Pengingat | Siswa aktif, nomor siap, pinjaman terbuka | Pesan diproses gateway dan tercatat | Gagal (bisa kirim ulang), Dilewati bila sudah jatuh tempo |
+| Laporan | Sesi petugas | Pratinjau, cetak A4 dengan kop di setiap halaman, Excel kehadiran | Tidak ada data pada periode |
+| Akun petugas | Sesi petugas | Akun baru langsung bisa login | Email sudah dipakai, sandi < 8 karakter |
+
+## 4. Activity diagram
+
+### 4.1 Presensi kunjungan
 
 ```plantuml
 @startuml
 |Petugas|
 start
-:Memilih siswa berdasarkan NIS;
+:Buka Monitor presensi dan login;
 |SIPUS Digital|
-:Memvalidasi siswa dan seluruh tunggakan;
-if (Siswa valid dan tanpa tunggakan?) then (ya)
-  |Petugas|
-  :Memilih buku dan jumlah;
-  |SIPUS Digital|
-  :Memeriksa jumlah positif dan stok tersedia;
-  if (Stok mencukupi?) then (ya)
-    :Menghitung lima hari sekolah termasuk hari pinjam;
-    :Menampilkan ringkasan peminjaman;
-    |Petugas|
-    if (Mengonfirmasi?) then (ya)
-      |SIPUS Digital|
-      :Memvalidasi ulang siswa, tunggakan, dan stok;
-      :Mencoba menyimpan pinjaman dan mengurangi stok
-      dalam satu transaksi data;
-      if (Transaksi berhasil?) then (ya)
-        :Menampilkan bukti peminjaman;
-      else (tidak)
-        :Membatalkan seluruh perubahan;
-        :Menampilkan kegagalan atau konflik data;
-      endif
-    else (tidak)
-      :Membatalkan peminjaman;
-    endif
+:Buat sesi scope kiosk (8 jam);
+|Siswa|
+:Scan kartu atau ketik NIS di /presensi;
+|SIPUS Digital|
+if (Sesi kiosk masih berlaku?) then (ya)
+else (tidak)
+  :Arahkan ke login monitor;
+  stop
+endif
+:Cari siswa aktif dengan NIS tersebut;
+if (Ditemukan?) then (ya)
+  :INSERT IGNORE kunjungan (siswa, tanggal WITA);
+  if (Sudah tercatat hari ini?) then (ya)
+    :Tampilkan "Sudah tercatat hari ini";
   else (tidak)
-    :Menampilkan jumlah atau stok tidak memenuhi syarat;
+    :Tampilkan "Selamat datang", nama, kelas, jam;
   endif
 else (tidak)
-  :Menampilkan penolakan beserta alasannya;
+  :Tampilkan "NIS tidak terdaftar sebagai siswa aktif";
 endif
+:Kosongkan form setelah 4 detik;
 stop
 @enduml
 ```
 
-Prasyarat seluruh proses: sesi petugas valid. Pemeriksaan tunggakan mencakup denda yang sudah timbul pada pinjaman aktif, bukan hanya nominal yang pernah disimpan pada tabel pembayaran.
+### 4.2 Peminjaman beberapa judul
+
+```plantuml
+@startuml
+|Petugas|
+start
+:Masukkan NIS dan pilih Cek NIS;
+|SIPUS Digital|
+:Tampilkan siswa, eksemplar dipegang, dan sisa kuota;
+if (Aktif, tanpa tunggakan, kuota > 0?) then (ya)
+  repeat
+    |Petugas|
+    :Pilih atau scan buku, isi jumlah;
+    |SIPUS Digital|
+    :Batasi jumlah ke min(sisa kuota, sisa stok);
+    |Petugas|
+    :Tambah ke daftar atau hapus item yang salah;
+    |SIPUS Digital|
+    :Hitung ulang sisa kuota;
+  repeat while (Tambah judul lain?) is (ya)
+  |Petugas|
+  :Konfirmasi daftar;
+  |SIPUS Digital|
+  :Mulai transaksi database;
+  :Kunci siswa, cek status, tunggakan, kuota total;
+  :Kurangi stok tiap judul (urut ID buku);
+  if (Semua judul cukup?) then (ya)
+    :Simpan satu baris pinjaman per judul;
+    :Commit dan tampilkan kode pinjam serta jatuh tempo;
+  else (tidak)
+    :Rollback, tidak ada yang tersimpan;
+    :Tampilkan judul yang stoknya kurang;
+  endif
+else (tidak)
+  :Tampilkan alasan penolakan dan tautan tunggakan;
+endif
+stop
+@enduml
+```
 
 ### 4.3 Pengembalian dan denda
 
@@ -208,120 +242,107 @@ Prasyarat seluruh proses: sesi petugas valid. Pemeriksaan tunggakan mencakup den
 @startuml
 |Petugas|
 start
-:Mencari dan memilih pinjaman aktif;
-:Memeriksa kondisi dan jumlah buku;
+:Cari kode pinjam, siswa, atau judul;
+:Pilih Catat buku diterima fisik;
 |SIPUS Digital|
-if (Pinjaman masih aktif dan buku layak?) then (ya)
-  :Menghitung hari sekolah keterlambatan;
-  :Menghitung Rp2.000 per buku per hari sekolah;
-  :Menampilkan rincian denda;
-  if (Ada denda?) then (ya)
-    |Petugas|
-    :Memeriksa pembayaran;
-    if (Denda telah lunas?) then (ya)
-      :Mengonfirmasi pelunasan;
-    else (tidak)
-      |SIPUS Digital|
-      :Tetap belum dikembalikan di sistem;
-      :Menolak peminjaman baru karena tunggakan;
-      :Menampilkan bahwa transaksi belum selesai;
-      stop
-    endif
-  else (tidak)
-    :Tidak memerlukan pembayaran denda;
-  endif
-  |Petugas|
-  if (Mengonfirmasi penyelesaian?) then (ya)
-    |SIPUS Digital|
-    :Memvalidasi ulang pinjaman dan nominal pelunasan;
-    :Mencoba menyimpan pelunasan bila ada,
-    pengembalian, dan penambahan stok secara atomik;
-    if (Transaksi berhasil?) then (ya)
-      :Menampilkan pengembalian selesai;
-    else (tidak)
-      :Membatalkan seluruh perubahan;
-      :Menampilkan kegagalan untuk rekonsiliasi petugas;
-    endif
-  else (tidak)
-    :Mengakhiri sesi tanpa menyelesaikan transaksi;
-  endif
+:Hitung hari sekolah terlambat x eksemplar x Rp2.000;
+if (Denda = 0?) then (ya)
+  :Status selesai, stok kembali;
 else (tidak)
-  :Menampilkan transaksi tidak valid
-  atau kebutuhan penanganan hilang/rusak;
+  :Simpan tanggal terima dan denda tetap;
+  :Status Menunggu pelunasan, stok belum kembali;
+  |Petugas|
+  :Terima uang tunai sesuai denda;
+  :Pilih Konfirmasi pembayaran tunai;
+  |SIPUS Digital|
+  if (Nominal sama dengan denda?) then (ya)
+    :Status selesai, stok kembali;
+  else (tidak)
+    :Tolak pelunasan;
+  endif
 endif
 stop
 @enduml
 ```
-
-**Batas interpretasi:** buku boleh diterima fisik sebelum lunas, tetapi status pengembalian sistem tetap belum selesai. Pencatatan waktu penerimaan fisik dan kelanjutan denda sesudahnya belum diputuskan. Diagram ini memodelkan pengembalian seluruh buku pada pinjaman yang dipilih; pengembalian sebagian belum ditetapkan. Pembatalan database tidak berarti uang tunai yang telah diserahkan siswa otomatis dikembalikan: petugas perlu memeriksa bukti pembayaran sebelum memproses ulang.
 
 ### 4.4 Pengingat WhatsApp otomatis
 
 ```plantuml
 @startuml
-|SIPUS Digital|
+|Penjadwal|
 start
-:Penjadwal lokal mulai memeriksa pinjaman;
-while (Masih ada kandidat sesuai jadwal?) is (ya)
-  :Mengambil kandidat berikutnya;
-  :Memeriksa status aktif, jadwal, jatuh tempo,
-  nomor tujuan, izin, dan riwayat pengingat;
-  if (Layak dan belum diproses?) then (ya)
-    :Mereservasi identitas pengingat unik;
-    if (Reservasi berhasil?) then (ya)
-      :Menyusun pesan dan mencatat percobaan;
-      |Layanan WhatsApp|
-      :Menerima permintaan pengiriman;
-      |SIPUS Digital|
-      if (Hasil permintaan diketahui?) then (ya)
-        if (Diterima layanan?) then (ya)
-          :Mencatat diproses layanan;
-        else (tidak)
-          :Mencatat gagal dan alasan jika tersedia;
-        endif
-      else (tidak)
-        :Mencatat hasil belum diketahui;
-        :Memerlukan pemeriksaan status sebelum kirim ulang;
-      endif
-    else (tidak)
-      :Melewati kandidat yang sedang/sudah diproses;
+:Jalan tiap menit (lokal) atau cron harian 09.00 WITA (Vercel);
+|SIPUS Digital|
+if (Token Fonnte tersedia?) then (ya)
+  :Ambil pinjaman terbuka yang jatuh tempo <= hari sekolah berikutnya;
+  while (Masih ada kandidat?)
+    :Kunci pinjaman, cek siswa aktif, nomor siap, belum ada log;
+    if (Sudah masuk tanggal jatuh tempo?) then (ya)
+      :Catat Dilewati;
+    elseif (Hari ini H-1 dan >= 09.00 WITA?) then (ya)
+      :Catat percobaan, kirim ke Fonnte;
+      :Catat Diproses / Gagal / Belum tahu;
+    else (belum waktunya)
     endif
-  else (tidak)
-    :Mencatat alasan dilewati;
-  endif
-endwhile (tidak)
-:Mengevaluasi hasil/status pengiriman yang tersedia;
-if (Ada bukti pesan masuk?) then (ya)
-  :Memperbarui status diterima sesuai bukti;
-else (belum)
-  :Mempertahankan status sesuai bukti terakhir;
+  endwhile
+else (tidak)
 endif
 stop
 @enduml
 ```
 
-Pembaruan status dapat tiba kemudian; diagram tidak mensyaratkan bukti diterima tersedia pada putaran penjadwal yang sama. Metode pemeriksaan status, polling atau webhook, ditentukan setelah layanan dipilih. Penjadwal tidak berjalan ketika komputer mati/tidur. Usulan penanganan jadwal terlewat: kirim susulan hanya sebelum jatuh tempo bila masih relevan; selain itu catat dilewati. Jangan mengirim ulang otomatis jika hasil permintaan sebelumnya belum diketahui.
-
-### 4.5 Laporan
+### 4.5 Scan ISBN
 
 ```plantuml
 @startuml
 |Petugas|
 start
-:Memilih laporan buku, peminjaman, atau kunjungan;
-:Memasukkan filter/periode yang relevan;
+:Scan barcode atau ketik ISBN di Buku dan stok;
 |SIPUS Digital|
-:Mengambil data sesuai filter;
-if (Data tersedia?) then (ya)
-  :Menyusun dan menampilkan pratinjau;
-  |Petugas|
-  if (Mencetak?) then (ya)
-    :Mencetak laporan;
-  else (tidak)
-    :Mengakhiri pratinjau;
-  endif
+:Normalisasi dan validasi checksum ISBN-10/13;
+if (Cocok dengan buku di database?) then (ya)
+  :Buka form ubah buku beserta stoknya;
 else (tidak)
-  :Menampilkan hasil kosong;
+  if (ISBN valid?) then (ya)
+    :Cari di Open Library, lalu Google Books;
+    if (Data ditemukan?) then (ya)
+      :Isi judul, penulis, dan pratinjau sampul;
+    else (tidak)
+      :Form kosong dengan ISBN terisi;
+    endif
+  else (tidak)
+    :Form kosong dengan kode koleksi terisi;
+  endif
+  |Petugas|
+  :Periksa, lengkapi stok dan rak, simpan;
+  |SIPUS Digital|
+  :Unduh sampul dari covers.openlibrary.org bila dipilih;
+endif
+stop
+@enduml
+```
+
+### 4.6 Laporan
+
+```plantuml
+@startuml
+|Petugas|
+start
+:Pilih jenis laporan;
+if (Sirkulasi atau Kehadiran?) then (ya)
+  :Pilih rentang tanggal;
+endif
+|SIPUS Digital|
+:Validasi tanggal dan ambil seluruh hasil filter;
+:Tampilkan pratinjau 10 baris per halaman;
+|Petugas|
+if (Cetak?) then (ya)
+  |SIPUS Digital|
+  :Cetak A4 dengan kop sekolah di setiap halaman;
+elseif (Unduh Excel kehadiran?) then (ya)
+  |SIPUS Digital|
+  :Buat file Kehadiran-SIPUS.xlsx;
+else (tidak)
 endif
 stop
 @enduml
@@ -333,345 +354,304 @@ stop
 
 ```mermaid
 sequenceDiagram
-    actor S as Siswa
-    participant U as Form Presensi
-    participant L as Layanan Presensi
-    participant D as Database
-    S->>U: Masukkan NIS
-    U->>L: catatKunjungan(NIS)
-    L->>D: Cari siswa berdasarkan NIS
-    D-->>L: Data siswa atau tidak ditemukan
-    alt NIS ditemukan
-        L->>D: Simpan tanggal dan jam kunjungan
-        D-->>L: Hasil penyimpanan
-        alt Penyimpanan berhasil
-            L-->>U: Presensi berhasil
-            U-->>S: Tampilkan konfirmasi
-        else Penyimpanan gagal
-            L-->>U: Gagal mencatat kunjungan
-            U-->>S: Tampilkan pesan gagal
-        end
-    else NIS tidak ditemukan
-        L-->>U: Tolak presensi
-        U-->>S: Tampilkan peringatan
-    end
+  actor P as Petugas
+  actor S as Siswa
+  participant UI as Halaman /presensi
+  participant API as Express /api
+  participant DB as MySQL
+  P->>UI: Login monitor (/login?lanjut=/presensi)
+  UI->>API: POST /login {email, password, kiosk:true}
+  API->>DB: INSERT sessions(scope='kiosk')
+  API-->>UI: token monitor
+  S->>UI: Scan / ketik NIS + Enter
+  UI->>API: POST /attendance {nis} + Bearer token monitor
+  API->>DB: Cek sesi (scope kiosk hanya /attendance, /me, /logout)
+  API->>DB: SELECT siswa aktif berdasarkan member_code
+  alt siswa ditemukan
+    API->>DB: INSERT IGNORE attendance(member_id, day, checked_at)
+    API->>DB: SELECT jam kunjungan hari ini
+    API-->>UI: 200 {name, class_name, time, already}
+    UI-->>S: Selamat datang / Sudah tercatat hari ini
+  else tidak ditemukan atau nonaktif
+    API-->>UI: 404 pesan umum
+    UI-->>S: Hubungi petugas
+  end
 ```
 
-### 5.2 Peminjaman
+### 5.2 Peminjaman beberapa judul
 
 ```mermaid
 sequenceDiagram
-    actor P as Petugas
-    participant U as Form Peminjaman
-    participant L as Layanan Peminjaman
-    participant D as Database
-    Note over P,L: Prasyarat sesi petugas valid
-    P->>U: Pilih siswa, buku, dan jumlah
-    U->>L: Periksa kelayakan pinjaman
-    L->>D: Ambil siswa, pinjaman aktif, pelunasan, stok, kalender
-    D-->>L: Data validasi
-    L->>L: Hitung tunggakan terkini dan jatuh tempo
-    alt Data valid, tanpa tunggakan, stok cukup
-        L-->>U: Ringkasan dan jatuh tempo
-        P->>U: Konfirmasi pinjaman
-        U->>L: Simpan pinjaman
-        L->>D: BEGIN dan validasi ulang dengan kendali konkurensi
-        D-->>L: Hasil validasi ulang
-        alt Syarat masih terpenuhi
-            L->>D: Simpan pinjaman dan detail, kurangi stok
-            alt Seluruh operasi berhasil
-                L->>D: COMMIT
-                D-->>L: Transaksi tersimpan
-                L-->>U: Bukti peminjaman
-                U-->>P: Tampilkan berhasil
-            else Ada operasi gagal
-                L->>D: ROLLBACK
-                L-->>U: Penyimpanan gagal
-            end
-        else Syarat berubah atau konflik stok
-            L->>D: ROLLBACK
-            L-->>U: Tolak dan tampilkan alasan
-        end
-    else Syarat tidak terpenuhi
-        L-->>U: Tolak tanpa perubahan stok
-        U-->>P: Tampilkan alasan
-    end
+  actor P as Petugas
+  participant UI as Halaman Peminjaman
+  participant API as POST /loans
+  participant DB as MySQL
+  P->>UI: Cek NIS
+  UI-->>P: Sisa kuota = 3 - eksemplar dipegang
+  loop tiap judul
+    P->>UI: Pilih buku + jumlah, Tambah ke daftar
+    UI-->>P: Daftar dan sisa kuota diperbarui
+  end
+  P->>UI: Konfirmasi N judul
+  UI->>API: {member_id, items:[{book_id, quantity}]}
+  API->>DB: BEGIN
+  API->>DB: SELECT kalender FOR SHARE, siswa FOR UPDATE
+  API->>DB: SELECT pinjaman terbuka (tunggakan, kuota)
+  loop tiap judul urut ID
+    API->>DB: UPDATE books SET stock=stock-n WHERE stock>=n
+    API->>DB: INSERT borrowings
+  end
+  alt semua berhasil
+    API->>DB: COMMIT
+    API-->>UI: 201 {loans[], due_date}
+  else kuota, tunggakan, atau stok gagal
+    API->>DB: ROLLBACK
+    API-->>UI: 409 pesan penolakan
+  end
 ```
-
-Peminjaman yang sudah sah tidak dibatalkan hanya karena pengiriman WhatsApp di kemudian hari gagal. Penjadwal mengambil pinjaman tersimpan secara terpisah.
 
 ### 5.3 Pengembalian dan pelunasan
 
 ```mermaid
 sequenceDiagram
-    actor P as Petugas
-    participant U as Form Pengembalian
-    participant L as Layanan Pengembalian
-    participant D as Database
-    Note over P,L: Sesi valid; pinjaman aktif; buku layak; pengembalian seluruh buku
-    P->>U: Pilih pinjaman dan periksa buku
-    U->>L: Hitung pengembalian
-    L->>D: Ambil pinjaman, detail, kalender, dan pelunasan
-    D-->>L: Data transaksi
-    L->>L: Hitung hari sekolah dan denda per buku
-    L-->>U: Rincian denda
-    alt Ada denda dan belum lunas
-        L-->>U: Belum dikembalikan, tidak boleh pinjam baru
-        Note over U,D: Tidak menambah stok atau menyelesaikan pinjaman
-    else Denda nol atau pelunasan dikonfirmasi
-        P->>U: Konfirmasi pelunasan bila ada dan penyelesaian
-        U->>L: Selesaikan pengembalian
-        L->>D: BEGIN dan validasi ulang transaksi serta nominal
-        D-->>L: Hasil validasi ulang
-        alt Transaksi masih aktif dan nominal sesuai
-            L->>D: Catat pelunasan bila ada, pengembalian, tambah stok
-            alt Seluruh operasi berhasil
-                L->>D: COMMIT
-                D-->>L: Hasil transaksi
-                L-->>U: Pengembalian selesai
-                U-->>P: Tampilkan bukti
-            else Ada operasi gagal
-                L->>D: ROLLBACK
-                L-->>U: Gagal, periksa pembayaran sebelum mengulang
-            end
-        else Transaksi tidak valid atau nominal berubah
-            L->>D: ROLLBACK
-            L-->>U: Tampilkan alasan dan hitung ulang bila diperlukan
-        end
-    end
+  actor P as Petugas
+  participant API as Express /api
+  participant DB as MySQL
+  P->>API: POST /loans/:id/receive
+  API->>DB: SELECT pinjaman FOR UPDATE
+  API->>API: denda = hari sekolah terlambat x eksemplar x 2000
+  alt denda = 0
+    API->>DB: status returned, stok + eksemplar
+  else denda > 0
+    API->>DB: received_date, fine_amount, status overdue
+    P->>API: POST /loans/:id/pay {amount}
+    API->>DB: SELECT pinjaman FOR UPDATE
+    API->>DB: status returned, paid_by, stok + eksemplar
+  end
+  API-->>P: Ringkasan pinjaman terbaru
 ```
 
-Pemblokiran pinjaman berlaku selama **masih ada tunggakan siswa**, bukan hanya tunggakan pada pinjaman yang sedang dibuka. Melunasi satu pinjaman tidak otomatis menghapus blokir jika pinjaman lain masih memiliki denda.
-
-### 5.4 Pengingat otomatis dan bukti penerimaan
+### 5.4 Pengingat otomatis
 
 ```mermaid
 sequenceDiagram
-    participant J as Penjadwal Lokal
-    participant L as Layanan Pengingat
-    participant D as Database
-    participant W as Layanan WhatsApp
-    actor S as Siswa atau Penguji
-    J->>L: Periksa jadwal pengingat
-    L->>D: Ambil pinjaman, kalender, kontak, izin, riwayat
-    D-->>L: Kandidat pengingat
-    loop Setiap kandidat
-        L->>L: Periksa kelayakan dan jatuh tempo
-        alt Layak dikirim
-            L->>D: Reservasi identitas pengingat unik secara atomik
-            D-->>L: Hasil reservasi
-            alt Reservasi baru berhasil
-                L->>D: Catat percobaan dan nomor tujuan
-                L->>W: Kirim pesan dengan identitas yang dilacak
-                alt Permintaan diterima layanan
-                    W-->>L: ID pesan atau bukti penerimaan layanan
-                    L->>D: Catat diproses layanan
-                    opt Pesan kemudian berhasil diterima
-                        W-->>S: Pesan masuk ke WhatsApp
-                        W-->>L: Bukti status jika layanan mendukung
-                        L->>D: Perbarui status hanya sesuai bukti sah
-                    end
-                else Gagal secara pasti
-                    W-->>L: Alasan gagal jika tersedia
-                    L->>D: Catat gagal
-                else Timeout atau hasil tidak diketahui
-                    L->>D: Catat hasil belum diketahui
-                    Note over L,W: Periksa status dahulu sebelum mencoba kirim ulang
-                end
-            else Sudah atau sedang diproses
-                L->>D: Jangan membuat pengiriman kedua
-            end
-        else Tidak layak atau kedaluwarsa
-            L->>D: Catat dilewati dan alasannya
-        end
-    end
-    Note over J,S: Demo wajib memeriksa pesan di HP penerima; simulasi atau HTTP sukses tidak cukup
+  participant J as Penjadwal / Vercel Cron
+  participant API as reminders.tick
+  participant DB as MySQL
+  participant F as Fonnte
+  actor W as HP siswa / wali
+  actor P as Petugas
+  J->>API: tick()
+  API->>DB: Kandidat pinjaman H-1
+  API->>DB: BEGIN, kunci pinjaman, INSERT reminders + reminder_attempts
+  API->>DB: COMMIT
+  API->>F: POST /send {target, message}
+  F-->>API: status gateway
+  API->>DB: UPDATE state Diproses / Gagal / Belum tahu
+  F-->>W: Pesan WhatsApp
+  P->>W: Memeriksa pesan di HP
+  P->>API: POST /reminders/:id/confirm
+  API->>DB: state Diterima, checked_by
 ```
 
-Layanan WA belum dipilih. Balasan status pada diagram adalah rancangan interaksi, bukan klaim semua penyedia otomatis menyediakan webhook yang dapat langsung diakses dari komputer lokal. Jika status diterima tidak tersedia dari penyedia, aplikasi tidak boleh menampilkan klaim diterima tanpa bukti; demo tetap memeriksa HP penerima.
-
-## 6. Class diagram konseptual
-
-### 6.1 Data siswa, buku, dan peminjaman
+### 5.5 Scan ISBN
 
 ```mermaid
-classDiagram
-    direction TB
-    class Siswa {
-        +String nis
-        +String nama
-        +String kelas
-        +String nomorWhatsApp
-        +String pemilikNomor
-        +Boolean izinPengingat
-        +DateTime waktuPersetujuan
-    }
-    class Petugas {
-        +String id
-        +String nama
-        +String identitasLogin
-        -String passwordHash
-    }
-    class Buku {
-        +String id
-        +String judul
-        +int stokTotal
-        +int stokHilang
-        +int stokDipinjam
-        +int stokTersedia
-        +cukupUntuk(jumlah) Boolean
-    }
-    class Peminjaman {
-        +String id
-        +Date tanggalPinjam
-        +Date jatuhTempo
-        +String statusSistem
-        +DateTime waktuSelesai
-    }
-    class DetailPinjaman {
-        +String id
-        +int jumlah
-        +int tarifDendaPerHari
-    }
-    Siswa "1" --> "0..*" Peminjaman : meminjam
-    Petugas "1" --> "0..*" Peminjaman : mencatat
-    Peminjaman "1" *-- "1..*" DetailPinjaman : memiliki
-    Buku "1" <-- "0..*" DetailPinjaman : mengacu pada
+sequenceDiagram
+  actor P as Petugas
+  participant UI as Buku dan stok
+  participant API as GET /books/lookup
+  participant DB as MySQL
+  participant OL as Open Library / Google Books
+  P->>UI: Scan barcode (Enter)
+  UI->>API: ?isbn=9786022916864
+  API->>DB: Cari isbn tanpa tanda hubung/spasi
+  alt terdaftar
+    API-->>UI: {found:true, book}
+  else belum terdaftar dan ISBN valid
+    API->>OL: Ambil judul, penulis, sampul (timeout 8 dtk)
+    OL-->>API: data atau kosong
+    API-->>UI: {found:false, isbn, suggestion}
+  end
+  UI-->>P: Form ubah / form tambah terisi
 ```
 
-Catatan model:
-
-- NIS unik. Nomor WA tidak unik dan boleh berubah; aturan nomor wajib masih terbuka. Kepemilikan nomor, izin, dan waktu persetujuan adalah usulan atribut untuk kebutuhan pengingat.
-- `stokDipinjam` dan `stokTersedia` merupakan nilai logis; boleh dihitung dari transaksi atau disimpan dengan penjagaan konsistensi. Jangan menganggap semua angka tersebut wajib menjadi kolom terpisah.
-- Untuk kondisi normal model awal: `stokTersedia = stokTotal - stokHilang - stokDipinjam`. Jika kemudian ditambah stok rusak/dicadangkan, rumus perlu disesuaikan setelah kebijakannya disepakati.
-- `stokDipinjam` masih mencakup buku yang sudah diserahkan fisik tetapi belum dikembalikan di sistem karena denda belum lunas, mengikuti aturan PRD saat ini. Ini membuat stok sistem dan keberadaan fisik buku bisa berbeda; jangan menambah stok tanpa transaksi penyelesaian yang sah.
-- `tarifDendaPerHari` bernilai Rp2.000 per buku. Snapshot tarif merupakan usulan untuk menjaga riwayat; jumlah denda tidak cukup dihitung hanya saat halaman dibuka petugas.
-- Satu peminjaman awal mempunyai satu tanggal pinjam dan jatuh tempo untuk seluruh detail. Pengembalian sebagian, perpanjangan, serta jatuh tempo berbeda di dalam satu transaksi belum ditetapkan.
-
-### 6.2 Kalender, denda, dan pelunasan
+## 6. ERD (struktur database)
 
 ```mermaid
-classDiagram
-    direction TB
-    class KalenderSekolah {
-        +Set tanggalMerah
-        +hariSekolah(tanggal) Boolean
-        +hitungJatuhTempo(tanggalPinjam) Date
-        +hitungHariTerlambat(jatuhTempo, tanggalAcuan) int
-    }
-    class DetailPinjaman {
-        +String id
-        +int jumlah
-        +int tarifDendaPerHari
-    }
-    class Denda {
-        +String id
-        +Date tanggalAcuan
-        +int hariSekolahTerlambat
-        +int nominalTerhitung
-        +hitungUlang() int
-    }
-    class Pelunasan {
-        +String id
-        +int nominal
-        +DateTime waktuBayar
-        +String idPetugas
-    }
-    KalenderSekolah <.. Denda : digunakan untuk menghitung
-    DetailPinjaman "1" --> "0..1" Denda : rincian kewajiban
-    Denda "1" --> "0..1" Pelunasan : ditutup dengan
+erDiagram
+  users ||--o{ sessions : "memiliki"
+  users ||--o{ login_failures : "dicatat per email"
+  users ||--o{ borrowings : "melayani (user_id)"
+  classes |o--o{ members : "berisi"
+  members ||--o{ borrowings : "meminjam"
+  members ||--o{ attendance : "berkunjung"
+  categories |o--o{ books : "mengelompokkan"
+  books ||--o{ borrowings : "dipinjam"
+  borrowings ||--o| reminders : "diingatkan"
+  borrowings ||--o{ reminder_attempts : "dicoba kirim"
+
+  users {
+    int id PK
+    varchar name
+    varchar email UK
+    varchar password "hash bcrypt"
+    enum role "admin, petugas"
+    timestamp created_at
+    timestamp updated_at
+  }
+  sessions {
+    char token_hash PK "SHA-256 token"
+    int user_id FK
+    datetime expires_at "UTC, 8 jam"
+    varchar scope "staff, kiosk"
+  }
+  login_failures {
+    int id PK
+    varchar email
+    datetime failed_at "UTC, dihapus setelah login berhasil"
+  }
+  classes {
+    int id PK
+    varchar name UK "unik tanpa beda huruf besar"
+  }
+  members {
+    int id PK
+    varchar member_code UK "NIS"
+    varchar name
+    int class_id FK
+    varchar phone "format 62..."
+    varchar phone_owner "siswa, wali"
+    datetime consent_at "pengingat siap"
+    enum status "active, inactive"
+    varchar class_name "warisan migrasi"
+    timestamp created_at
+    timestamp updated_at
+  }
+  categories {
+    int id PK
+    varchar name UK
+    text description
+  }
+  books {
+    int id PK
+    varchar isbn UK "ISBN atau kode koleksi"
+    varchar title
+    varchar author
+    int category_id FK
+    varchar shelf "lokasi rak"
+    int stock "tersedia"
+    int lost "hilang"
+    boolean archived
+    varchar cover_image "URL sampul unggahan"
+    text description
+  }
+  borrowings {
+    int id PK
+    varchar borrow_code UK
+    int member_id FK
+    int book_id FK
+    int user_id FK "petugas pencatat"
+    int quantity
+    date borrow_date
+    date due_date
+    smallint extension_days
+    date extension_base_date
+    date received_date
+    int received_by "users.id"
+    decimal fine_amount
+    date paid_date
+    int paid_by "users.id"
+    date return_date
+    enum status "borrowed, overdue, returned"
+  }
+  school_calendar {
+    tinyint id PK "selalu 1"
+    json holidays "libur tambahan"
+  }
+  reminders {
+    int id PK
+    int loan_id FK, UK
+    date scheduled
+    varchar target
+    text message
+    varchar state
+    varchar reason
+    varchar provider_id
+    int checked_by "users.id"
+    timestamp updated_at
+  }
+  reminder_attempts {
+    int id PK
+    int loan_id FK
+    varchar target
+    varchar state
+    varchar reason
+    varchar provider_id
+    timestamp attempted_at
+  }
+  attendance {
+    int id PK
+    int member_id FK
+    date day "UK bersama member_id"
+    datetime checked_at "WITA"
+  }
 ```
 
-Catatan model:
+Catatan ERD:
 
-- `KalenderSekolah` adalah layanan domain dan data kalender; tidak harus satu tabel bernama sama. Hari sekolah: Senin-Jumat kecuali tanggal merah. Hari pinjam adalah hari ke-1.
-- Denda detail = jumlah hari sekolah terlambat × Rp2.000 × jumlah buku pada detail yang dikenai denda. Total siswa merupakan penjumlahan kewajiban yang belum lunas.
-- Denda yang sudah timbul harus diperhitungkan ketika memeriksa kelayakan pinjaman, meskipun belum memiliki baris `Denda` tersimpan. Keberadaan baris tidak boleh menjadi satu-satunya dasar blokir.
-- Model `0..1 Pelunasan` menggambarkan pelunasan penuh, **bukan cicilan**. Struktur penerimaan kas dan bukti pembayaran akhir diputuskan pada database; jangan menerapkan pembayaran sebagian dari diagram ini.
-- Jika tidak terlambat, nominal nol dan tidak wajib membuat entitas denda/pelunasan.
-- Tanggal acuan berhentinya denda saat buku diterima fisik tetapi belum lunas masih terbuka. Jangan mengunci pilihan tanggal lunas atau tanggal penerimaan tanpa keputusan.
+- Stok **total** tidak disimpan. Total = `stock` + `lost` + jumlah eksemplar pada pinjaman yang belum `returned`.
+- `borrowings.status = overdue` berarti buku sudah diterima tetapi denda belum dilunasi (tampil sebagai **Menunggu pelunasan**). Status tampilan **Terlambat** dihitung dari `due_date` dan tanggal hari ini, bukan disimpan.
+- Satu baris `borrowings` = satu judul. Peminjaman beberapa judul dalam satu konfirmasi menghasilkan beberapa baris dengan `borrow_date` dan `due_date` yang sama.
+- Libur nasional bawaan ada di kode (`backend/src/utils/calendar.js`). Tabel `school_calendar` hanya menyimpan libur tambahan.
+- Sampul bawaan ada di `frontend/src/assets/sampul-buku` dengan nama sesuai ISBN atau kode koleksi. `cover_image` hanya terisi untuk sampul unggahan.
+- Skema dibuat oleh `npm run setup` (`backend/scripts/setup.js`). `backend/database.sql` hanya skema dasar.
 
-### 6.3 Pengingat dan percobaan pengiriman
+## 7. State diagram
 
-```mermaid
-classDiagram
-    direction TB
-    class Siswa {
-        +String nis
-        +String nomorWhatsApp
-        +Boolean izinPengingat
-    }
-    class Peminjaman {
-        +String id
-        +Date jatuhTempo
-        +String statusSistem
-    }
-    class Pengingat {
-        +String id
-        +String kunciUnik
-        +String jenis
-        +Date jatuhTempoAcuan
-        +DateTime jadwal
-        +String status
-    }
-    class PercobaanKirim {
-        +String id
-        +String nomorTujuanSaatKirim
-        +String isiPesan
-        +DateTime waktuPercobaan
-        +String idPesanPenyedia
-        +String status
-        +String alasanGagal
-        +DateTime waktuBuktiDiterima
-    }
-    Siswa "1" --> "0..*" Peminjaman : meminjam
-    Peminjaman "1" --> "0..*" Pengingat : dasar pengingat
-    Pengingat "1" *-- "0..*" PercobaanKirim : memiliki riwayat
-```
-
-Catatan model:
-
-- Kunci unik pengingat diusulkan dari identitas pinjaman + jenis pengingat + jatuh tempo acuan. Jadwal diperbarui pada pengingat yang sama, bukan membuat pengiriman ganda hanya karena penjadwal dijalankan ulang.
-- Pengingat yang diterima atau masih diproses tidak dikirim ulang secara buta. `PercobaanKirim` mengizinkan pencatatan kegagalan dan percobaan ulang yang telah dinyatakan aman, bukan otomatis mengaktifkan retry tanpa batas.
-- Nomor tujuan dan isi pesan disimpan sebagai snapshot agar riwayat tetap akurat ketika data kontak berubah.
-- Jadwal H-1 pukul 09.00 WITA serta layanan WA masih usulan/keputusan terbuka. Pengingat keterlambatan berulang belum masuk lingkup.
-- Kelas berulang di beberapa diagram adalah kelas yang sama, dipisah agar diagram tetap terbaca. Diagram ini bukan tambahan akun siswa atau aplikasi mobile.
-
-## 7. State diagram pengembalian sistem
+### 7.1 Pinjaman
 
 ```mermaid
 stateDiagram-v2
-    [*] --> BelumDikembalikan: Peminjaman berhasil disimpan
-    state BelumDikembalikan {
-        [*] --> DalamMasaPinjam
-        DalamMasaPinjam --> Terlambat: Lewat jatuh tempo pada hari sekolah
-    }
-    BelumDikembalikan --> BelumDikembalikan: Buku diterima fisik tetapi denda belum lunas
-    BelumDikembalikan --> Selesai: Buku layak, denda nol atau lunas, simpan pengembalian berhasil
-    Selesai --> [*]
+  [*] --> Dipinjam: POST /loans (stok berkurang)
+  Dipinjam --> Terlambat: hari ini > due_date
+  Dipinjam --> Selesai: diterima tepat waktu (stok kembali)
+  Terlambat --> MenungguPelunasan: diterima fisik, denda dibekukan
+  MenungguPelunasan --> Selesai: pelunasan tunai sesuai denda (stok kembali)
+  Selesai --> [*]
 ```
 
-Status pada diagram merupakan **model konseptual**, bukan keputusan enum database final. `DalamMasaPinjam` dan `Terlambat` boleh berupa hasil perhitungan, bukan kolom yang diperbarui tiap hari. Penerimaan fisik sebelum pelunasan tidak memindahkan pinjaman ke `Selesai`. Blokir siswa dihitung dari seluruh tunggakannya; tidak perlu mengubah data siswa menjadi nonaktif hanya karena ada denda.
+### 7.2 Pengingat WhatsApp
+
+```mermaid
+stateDiagram-v2
+  [*] --> BelumTahu: percobaan dibuat
+  [*] --> Dilewati: sudah masuk tanggal jatuh tempo
+  BelumTahu --> Diproses: gateway menerima
+  BelumTahu --> Gagal: gateway menolak
+  Gagal --> BelumTahu: petugas kirim ulang
+  Diproses --> Diterima: petugas cek di HP penerima
+  BelumTahu --> Diterima: dicek manual setelah 2 menit
+  Diterima --> [*]
+  Dilewati --> [*]
+```
 
 ## 8. Keterlacakan kebutuhan
 
-| PRD | Model UML yang menjelaskan |
-|---|---|
-| FR-01, FR-02 | Use case layanan publik |
-| FR-03 | Activity presensi dan sequence presensi |
-| FR-04 | Use case login/logout dan prasyarat sesi petugas |
-| FR-05, FR-12 | Use case data siswa/kontak dan class Siswa |
-| FR-06 | Use case kelola buku, class Buku, validasi stok pada peminjaman |
-| FR-07 | Activity/sequence peminjaman, KalenderSekolah |
-| FR-08, FR-09 | Activity/sequence pengembalian, Denda/Pelunasan, state pengembalian |
-| FR-10 | Use case riwayat/denda dan relasi siswa-pinjaman-detail |
-| FR-11 | Use case laporan dan activity laporan |
-| FR-13, FR-14, FR-15 | Activity/sequence pengingat, class Pengingat/PercobaanKirim |
+| PRD v1 | Diagram | Implementasi utama |
+|---|---|---|
+| FR-01 Beranda dan katalog | UC 3.1 | `GET /catalog`, `frontend/src/pages/Public.jsx` |
+| FR-02 Akun petugas | UC 3.1, 3.2, ERD | `POST /login` (batas gagal, scope sesi), `POST /logout`, `GET/POST /users`, `pages/Staff.jsx` |
+| FR-03 Siswa dan kelas | UC 3.2, ERD | `/members`, `/classes`, `components/ClassDirectory.jsx` |
+| FR-04 Excel siswa | UC 3.2 | `/members/template.xlsx`, `/members/import/*`, `/members/export.xlsx` |
+| FR-05 Buku dan stok | UC 3.2, ERD | `/books`, `pages/Master.jsx` |
+| FR-06 Excel dan sampul buku | UC 3.2 | `/books/import/*`, `/books/covers/*`, `utils/book-covers.js` |
+| FR-07 Peminjaman | Activity 4.2, Sequence 5.2 | `POST /loans` (items), `pages/Circulation.jsx` |
+| FR-08 Pinjaman aktif | UC 3.2, State 7.1 | `/loans/:id/extension`, `/calendar/holidays/:date`, `pages/ActiveLoans.jsx` |
+| FR-09 Pengembalian dan denda | Activity 4.3, Sequence 5.3, State 7.1 | `POST /loans/:id/receive`, `POST /loans/:id/pay` |
+| FR-10 WhatsApp | UC 3.3, Activity 4.4, Sequence 5.4, State 7.2 | `backend/src/reminders.js` |
+| FR-11 Laporan | Activity 4.6 | `GET /reports`, `pages/Operations.jsx` (Reports) |
+| FR-12 Presensi | Activity 4.1, Sequence 5.1, ERD | `POST /attendance`, `/attendance/export.xlsx`, halaman `/presensi` |
+| FR-13 Scan ISBN | Activity 4.5, Sequence 5.5 | `GET /books/lookup`, `utils/isbn.js` |
 
-## 9. Catatan untuk tahap berikutnya
-
-1. Putuskan aturan terbuka sebelum menetapkan UML sebagai baseline final, terutama denda setelah penerimaan fisik dan kebijakan nomor WA.
-2. Cocokkan layout Antigravity/Figcraft dengan alur utama serta keadaan gagal, stok kurang, tunggakan, dan status kirim yang belum diketahui.
-3. Turunkan class konseptual menjadi database setelah kebijakan disepakati; tentukan atribut turunan, kendala unik, transaksi stok, serta pencatatan pembayaran.
-4. Tetapkan framework, sesi petugas, penjadwal lokal, dan integrasi WA di architecture. Uji pesan masuk nyata lebih awal.
-5. Flowchart dengan simbol input/output tetap berada pada PRD/proposal; jangan menggantikan activity UML dengan flowchart tanpa penjelasan notasi.
+Pengujian otomatis untuk alur di atas ada di `backend/test/library.test.js` (`npm test`).

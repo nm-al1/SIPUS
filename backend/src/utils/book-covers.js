@@ -56,15 +56,31 @@ function validateCover(file) {
   return extension;
 }
 
+// On Vercel the disk is temporary, so uploads go to Vercel Blob when its token is configured.
+async function storeInBlob(file, name, extension) {
+  const { put } = require('@vercel/blob');
+  const { url } = await put('sampul-buku/' + name, file, {
+    access: 'public',
+    contentType: 'image/' + (extension === 'jpg' ? 'jpeg' : extension),
+    addRandomSuffix: false,
+  });
+  return url;
+}
+
 async function withCoverUploads(run) {
   const created = [];
   try {
     return await run(async (file, extension) => {
-      await fs.mkdir(coverFolder, { recursive: true });
       const name = randomUUID() + '.' + extension;
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const url = await storeInBlob(file, name, extension);
+        created.push(() => require('@vercel/blob').del(url));
+        return url;
+      }
+      await fs.mkdir(coverFolder, { recursive: true });
       const target = path.join(coverFolder, name);
       const handle = await fs.open(target, 'wx');
-      created.push(target);
+      created.push(() => fs.unlink(target));
       try {
         await handle.writeFile(file);
       } finally {
@@ -73,7 +89,7 @@ async function withCoverUploads(run) {
       return coverPrefix + name;
     });
   } catch (error) {
-    await Promise.allSettled(created.map((target) => fs.unlink(target)));
+    await Promise.allSettled(created.map((remove) => remove()));
     throw error;
   }
 }

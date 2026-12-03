@@ -12,6 +12,8 @@ Simpan sampul di `frontend/src/assets/sampul-buku` dengan nama sesuai ISBN atau 
 
 Di **Buku dan Stok**, petugas bisa mengunggah sampul JPG, PNG, atau WebP dari form buku, mengimpor data dari template Excel, dan mengunggah ZIP sampul yang dinamai berdasarkan kode koleksi. SIPUS menyimpan unggahan di `backend/uploads/sampul-buku`. Saat memindahkan instalasi, salin folder unggahan bersama database.
 
+Versi online (Vercel + TiDB Cloud): ikuti [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md). Arsitektur dan susunan folder ada di [docs/STRUKTUR_PROYEK.md](docs/STRUKTUR_PROYEK.md), diagram UML dan ERD di [docs/UML_SIPUS_Digital.md](docs/UML_SIPUS_Digital.md).
+
 ---
 
 ## 🛠️ Tech Stack

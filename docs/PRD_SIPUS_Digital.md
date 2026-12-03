@@ -1,5 +1,7 @@
 # PRD — SIPUS Digital
 
+> **Dokumen historis (rancangan awal).** Acuan yang berlaku adalah [PRD SIPUS Digital v1](PRD_SIPUS_Digital_v1.md). Beberapa keputusan di sini sudah berubah, misalnya presensi kini masuk lingkup dan kuota tiga eksemplar sudah ditetapkan.
+
 Versi: 0.5 — Draft diskusi  
 Tanggal: 6 November 2026  
 Mitra: Perpustakaan SMK Mutiara Ilmu

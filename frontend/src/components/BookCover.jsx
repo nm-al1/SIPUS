@@ -18,9 +18,12 @@ const sizes = {
 
 export default function BookCover({ book, size = 'thumbnail' }) {
   const [failed, setFailed] = React.useState([]);
-  const uploaded = /^\/uploads\/sampul-buku\/[\da-f-]{36}\.(jpg|png|webp)$/.test(book.cover_image || '')
-    ? new URL(book.cover_image, new URL(api.defaults.baseURL, window.location.origin)).href
-    : null;
+  const cover = book.cover_image || '';
+  const uploaded = /^\/uploads\/sampul-buku\/[\da-f-]{36}\.(jpg|png|webp)$/.test(cover)
+    ? new URL(cover, new URL(api.defaults.baseURL, window.location.origin)).href
+    : /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/sampul-buku\/[\da-f-]{36}\.(jpg|png|webp)$/.test(cover)
+      ? cover
+      : null;
   const url = [uploaded, byIsbn.get(key(book.isbn))].find((source) => source && !failed.includes(source));
   const [width, height] = sizes[size];
   const detail = size === 'detail';

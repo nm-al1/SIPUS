@@ -814,16 +814,17 @@ test('presensi kiosk mencatat sekali per hari dan masuk laporan serta Excel', as
   })).data.id;
   await add('HADIR1', 'active');
   await add('HADIR2', 'inactive');
-  const first = await call('/attendance', 'POST', { nis: 'HADIR1' }, null);
+  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR1' }, null)).status, 401);
+  const first = await call('/attendance', 'POST', { nis: 'HADIR1' });
   assert.equal(first.status, 200);
   assert.equal(first.data.name, 'Siswa HADIR1');
   assert.equal(first.data.class_name, 'X');
   assert.equal(first.data.already, false);
   assert.match(first.data.time, /^\d{2}\.\d{2}$/);
-  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR1' }, null)).data.already, true);
-  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR2' }, null)).status, 404);
-  assert.equal((await call('/attendance', 'POST', { nis: 'TIDAK-ADA' }, null)).status, 404);
-  assert.equal((await call('/attendance', 'POST', {}, null)).status, 400);
+  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR1' })).data.already, true);
+  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR2' })).status, 404);
+  assert.equal((await call('/attendance', 'POST', { nis: 'TIDAK-ADA' })).status, 404);
+  assert.equal((await call('/attendance', 'POST', {})).status, 400);
 
   const day = wita().slice(0, 10);
   const report = (await call('/reports?type=attendance&from=' + day + '&to=' + day)).data;
@@ -891,4 +892,41 @@ test('pinjam beberapa judul sekaligus mengikuti sisa kuota, stok, dan gagal semu
   const merged = await call('/loans', 'POST', { member_id: other, items: [{ book_id: b, quantity: 1 }, { book_id: b, quantity: 2 }] });
   assert.equal(merged.status, 201);
   assert.deepEqual(merged.data.loans.map((l) => [l.book_id, l.quantity]), [[b, 3]]);
+});
+
+test('login dibatasi setelah 10 kali gagal dalam 15 menit per email', async () => {
+  const attempt = (password) => call('/login', 'POST', { email: 'TEST@local', password }, null);
+  for (let i = 0; i < 10; i++) assert.equal((await attempt('salah-' + i)).status, 401);
+  const locked = await attempt('test-password');
+  assert.equal(locked.status, 429);
+  await pool.execute('UPDATE login_failures SET failed_at=UTC_TIMESTAMP()-INTERVAL 16 MINUTE');
+  assert.equal((await attempt('test-password')).status, 200);
+  assert.equal((await pool.query("SELECT COUNT(*) n FROM login_failures WHERE email='test@local'"))[0][0].n, 0);
+});
+
+test('endpoint cron pengingat menolak permintaan tanpa CRON_SECRET yang benar', async () => {
+  const cron = (auth) => fetch(base + '/api/cron/reminders', { headers: auth ? { Authorization: auth } : {} });
+  delete process.env.CRON_SECRET;
+  assert.equal((await cron('Bearer apa-saja')).status, 401);
+  process.env.CRON_SECRET = 'rahasia-uji';
+  assert.equal((await cron()).status, 401);
+  assert.equal((await cron('Bearer salah')).status, 401);
+  delete process.env.CRON_SECRET;
+});
+
+test('sesi monitor presensi hanya bisa mencatat kehadiran', async () => {
+  const login = await call('/login', 'POST', { email: 'test@local', password: 'test-password', kiosk: true }, null);
+  assert.equal(login.status, 200);
+  assert.equal(login.data.scope, 'kiosk');
+  const kiosk = login.data.token;
+  await call('/members', 'POST', {
+    member_code: 'KIOSK1', name: 'Siswa kiosk', class_name: 'X', phone_owner: 'siswa', phone: '', status: 'active',
+  });
+  assert.equal((await call('/attendance', 'POST', { nis: 'KIOSK1' }, kiosk)).status, 200);
+  assert.equal((await call('/me', 'GET', undefined, kiosk)).status, 200);
+  for (const url of ['/members', '/users', '/books', '/reports?type=attendance', '/reminders'])
+    assert.equal((await call(url, 'GET', undefined, kiosk)).status, 403, url);
+  assert.equal((await call('/users', 'POST', { name: 'X', email: 'x@local.test', password: 'sandi-panjang-1' }, kiosk)).status, 403);
+  assert.equal((await call('/logout', 'POST', {}, kiosk)).status, 200);
+  assert.equal((await call('/attendance', 'POST', { nis: 'KIOSK1' }, kiosk)).status, 401);
 });

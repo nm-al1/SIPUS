@@ -5,7 +5,7 @@ Di laptop proyek, klik dua kali **Mulai-Demo.cmd**. Launcher menyiapkan skema da
 ## Urutan presentasi
 
 1. Buka **Katalog** tanpa login. Cari “Arduino”, buka detail buku, lalu tunjukkan rak dan stok. Katalog bawaan berisi 15 buku asli perpustakaan. Guru Aini memakai ISBN asli, sedangkan 14 judul lain memakai kode sementara BK-001 sampai BK-014.
-1. Buka **Presensi** dari menu beranda (`/presensi`). Ketik atau scan NIS **240101**, lalu Enter. Halaman menampilkan nama, kelas, dan jam. Ulangi NIS yang sama untuk menunjukkan "Sudah tercatat hari ini".
+1. Di ruang petugas, klik **Monitor presensi** di bagian atas (atau buka `/login?lanjut=/presensi`). Tab baru meminta login petugas dan membuka monitor dengan sesi khusus presensi. Ketik atau scan NIS **240101**, lalu Enter. Halaman menampilkan nama, kelas, dan jam. Ulangi NIS yang sama untuk menunjukkan "Sudah tercatat hari ini".
 2. Masuk melalui **Login petugas**. Email dan kata sandi lokal dihasilkan saat penyiapan dan tersimpan di `backend/.env.demo.local`. Buka file tersebut di editor sebelum presentasi.
 3. Di **Peminjaman**, masukkan NIS **240101**, pilih **Cek NIS**, lalu tambahkan dua buku ke daftar pinjaman dengan **Tambah ke daftar**. Sisa kuota berkurang otomatis. Hapus satu item untuk menunjukkan koreksi, lalu konfirmasi. Tunjukkan tanggal jatuh tempo dan perubahan stok di **Buku dan stok**.
 4. Buka **Pengembalian**, cari kode pinjam baru, pilih **Rincian → Catat buku diterima fisik**. Pinjaman tepat waktu langsung selesai. Riwayatnya tersedia melalui filter **Selesai**.
@@ -43,7 +43,7 @@ Semua nama, kode koleksi, dan transaksi awal adalah data contoh. Data tersimpan 
 
 ## API untuk integrasi UI
 
-Semua rute memakai awalan `/api`. Katalog publik tersedia melalui `GET /catalog`, dan presensi kiosk melalui `POST /attendance` dengan `nis`. `POST /login` menerima email dan password serta menghasilkan token sesi. UI mengirim `Authorization: Bearer <token>` untuk area petugas. Sesi berlaku delapan jam dan dicabut oleh `POST /logout`.
+Semua rute memakai awalan `/api`. Katalog publik tersedia melalui `GET /catalog`, dan presensi melalui `POST /attendance` dengan `nis` memakai token sesi monitor (`POST /login` dengan `kiosk: true`). Sesi monitor ditolak (403) di semua rute petugas lain. `POST /login` menerima email dan password serta menghasilkan token sesi. UI mengirim `Authorization: Bearer <token>` untuk area petugas. Sesi berlaku delapan jam dan dicabut oleh `POST /logout`.
 
 | Alur | Rute |
 | --- | --- |

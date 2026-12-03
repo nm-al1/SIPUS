@@ -20,6 +20,16 @@ app.get(
   }),
 );
 reminders.routes(router);
+// Vercel Cron calls this once a day (between 09.00 and 09.59 WITA) with the CRON_SECRET bearer token.
+app.get(
+  '/api/cron/reminders',
+  wrap(async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || req.get('authorization') !== 'Bearer ' + secret)
+      return errorResponse(res, 'Tidak diizinkan.', 401);
+    return successResponse(res, 'Pengingat diproses.', (await reminders.tick()) || null);
+  }),
+);
 app.use('/api', router);
 app.use('/api', (req, res) => errorResponse(res, 'Rute tidak ditemukan.', 404));
 app.get(coverPrefix + ':name', (req, res, next) => {

@@ -95,8 +95,11 @@ async function setup() {
     }
     await migrateClasses(db);
     await db.query(
-      'CREATE TABLE IF NOT EXISTS sessions (token_hash CHAR(64) PRIMARY KEY,user_id INT NOT NULL, expires_at DATETIME NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id))',
+      "CREATE TABLE IF NOT EXISTS sessions (token_hash CHAR(64) PRIMARY KEY,user_id INT NOT NULL, expires_at DATETIME NOT NULL, scope VARCHAR(10) NOT NULL DEFAULT 'staff', FOREIGN KEY(user_id) REFERENCES users(id))",
     );
+    const [sessionColumns] = await db.query('SHOW COLUMNS FROM sessions');
+    if (!sessionColumns.some((x) => x.Field === 'scope'))
+      await db.query("ALTER TABLE sessions ADD COLUMN scope VARCHAR(10) NOT NULL DEFAULT 'staff'");
     await db.query(`CREATE TABLE IF NOT EXISTS reminders (
       id INT AUTO_INCREMENT PRIMARY KEY, loan_id INT NOT NULL UNIQUE, scheduled DATE NOT NULL,
       target VARCHAR(20), message TEXT, state VARCHAR(20) NOT NULL, reason VARCHAR(255),
@@ -106,6 +109,9 @@ async function setup() {
       id INT AUTO_INCREMENT PRIMARY KEY, loan_id INT NOT NULL, target VARCHAR(20),
       state VARCHAR(20) NOT NULL, reason VARCHAR(255), provider_id VARCHAR(100),
       attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(loan_id) REFERENCES borrowings(id))`);
+    await db.query(`CREATE TABLE IF NOT EXISTS login_failures (
+      id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(100) NOT NULL, failed_at DATETIME NOT NULL,
+      KEY login_failures_email (email, failed_at))`);
     await db.query(`CREATE TABLE IF NOT EXISTS attendance (
       id INT AUTO_INCREMENT PRIMARY KEY, member_id INT NOT NULL, day DATE NOT NULL, checked_at DATETIME NOT NULL,
       UNIQUE KEY attendance_member_day (member_id, day), KEY attendance_day (day),

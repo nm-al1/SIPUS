@@ -12,7 +12,7 @@ SIPUS membantu petugas mencatat pinjaman dan pengembalian, menjaga stok per judu
 
 | Pengguna | Akses dan tanggung jawab |
 | --- | --- |
-| Siswa dan pengunjung | Membuka beranda, membaca aturan pinjam, mencari buku dan melihat stok dan lokasi rak tanpa akun, serta mengisi presensi kunjungan dengan NIS. |
+| Siswa dan pengunjung | Membuka beranda, membaca aturan pinjam, mencari buku dan melihat stok dan lokasi rak tanpa akun, serta mengisi presensi kunjungan dengan NIS di monitor yang dibuka petugas. |
 | Petugas perpustakaan | Masuk dengan email dan kata sandi. Mengelola siswa, kelas, buku, peminjaman, pengembalian, denda, pengingat, dan laporan. |
 | Kepala sekolah | Menerima laporan yang disiapkan petugas. |
 
@@ -23,7 +23,7 @@ Lingkup versi ini mencakup katalog publik, presensi kunjungan, dan operasional p
 | ID | Area | Perilaku yang dibutuhkan |
 | --- | --- | --- |
 | FR-01 | Beranda dan katalog | Beranda memuat identitas perpustakaan, tiga foto yang berganti otomatis, aturan pinjam, serta pencarian dengan hingga tiga hasil langsung. Katalog menampilkan enam judul per halaman dalam grid. Pencarian menerima judul, penulis, ISBN atau kode koleksi, kategori, dan rak. Pengunjung dapat menyaring kategori atau stok tersedia dan membuka detail buku. |
-| FR-02 | Akun petugas | Petugas dapat masuk dan keluar. API petugas memeriksa token sesi. Sesi berlaku delapan jam dan dicabut saat petugas keluar. Petugas yang sudah masuk dapat menambah akun petugas lain dari menu Akun petugas; tidak ada pendaftaran publik. |
+| FR-02 | Akun petugas | Petugas dapat masuk dan keluar. API petugas memeriksa token sesi. Sesi berlaku delapan jam dan dicabut saat petugas keluar. Petugas yang sudah masuk dapat menambah akun petugas lain dari menu Akun petugas; tidak ada pendaftaran publik. Login ditahan 15 menit setelah 10 kali gagal untuk email yang sama. |
 | FR-03 | Siswa dan kelas | Petugas membuat kelas, mengganti nama kelas, dan memilih kelas saat menambah atau mengubah siswa. Dropdown pencarian kelas menampilkan jumlah siswa. Pilihan mencakup Semua Kelas dan, bila relevan, Belum Ada Kelas. Pencarian, filter status, dan paginasi sepuluh siswa per halaman mengikuti pilihan kelas. |
 | FR-04 | Excel siswa | Petugas dapat mengunduh template, melihat pratinjau impor, menyimpan file yang valid, dan mengekspor seluruh hasil filter. Ekspor membagi data ke dalam worksheet per kelas. |
 | FR-05 | Buku dan stok | Petugas dapat menambah, mengubah, dan mengarsipkan judul. Daftar menampilkan sampul, rak, total eksemplar, jumlah dipinjam, hilang, dan tersedia. Tabel menampilkan sepuluh judul per halaman. |
@@ -33,7 +33,7 @@ Lingkup versi ini mencakup katalog publik, presensi kunjungan, dan operasional p
 | FR-09 | Pengembalian dan denda | Petugas mencari transaksi berdasarkan kode pinjam, siswa, atau judul, mencatat penerimaan fisik, dan mengonfirmasi pembayaran tunai sesuai denda. Riwayat transaksi selesai tetap tersedia. Tabel menampilkan sepuluh transaksi per halaman. |
 | FR-10 | WhatsApp | Sistem menjadwalkan pengingat melalui Fonnte. Petugas dapat melihat status dan alasan pengiriman, mencoba kembali pengiriman yang memenuhi syarat, dan menandai pesan diterima setelah dicek di ponsel penerima. |
 | FR-11 | Laporan | Petugas dapat membuka laporan sirkulasi, inventaris, atau kehadiran dan mencetak ukuran A4. Laporan sirkulasi dan kehadiran mendukung filter rentang tanggal. Cetakan mencakup seluruh hasil filter dan mengulang kop resmi SMKS Mutiara Ilmu (logo Provinsi Sulawesi Selatan dan Yayasan Mutiara Ilmu Hikmah) pada setiap halaman. |
-| FR-12 | Presensi kunjungan | Monitor perpustakaan membuka halaman Presensi. Siswa aktif memindai kartu atau mengetik NIS, lalu sistem menampilkan nama, kelas, dan jam kedatangan. Satu siswa tercatat sekali per hari. Petugas melihat rekap kehadiran per tanggal di Laporan dan mengunduhnya sebagai Excel. |
+| FR-12 | Presensi kunjungan | Petugas membuka monitor presensi dengan login khusus monitor; sesi ini hanya bisa mencatat kehadiran dan tidak membuka ruang petugas. Siswa aktif memindai kartu atau mengetik NIS, lalu sistem menampilkan nama, kelas, dan jam kedatangan. Satu siswa tercatat sekali per hari. Petugas melihat rekap kehadiran per tanggal di Laporan dan mengunduhnya sebagai Excel. |
 | FR-13 | Scan ISBN | Petugas memindai barcode ISBN atau mengetik ISBN/kode koleksi di Buku dan Stok. Buku yang sudah terdaftar langsung terbuka beserta stoknya. ISBN yang belum terdaftar mengisi form tambah buku dari data Open Library atau Google Books jika tersedia, termasuk sampul. Pemilihan buku di Peminjaman juga menerima hasil scan ISBN. |
 
 ## Aturan peminjaman dan pengembalian
@@ -65,7 +65,7 @@ Status **Diproses** mencatat respons dari gateway. Status **Diterima** dicatat s
 - Data siswa, nomor WhatsApp, riwayat pinjaman, dan laporan hanya tersedia di area petugas. Katalog publik menampilkan informasi koleksi. Halaman presensi hanya menampilkan nama dan kelas siswa yang NIS-nya dimasukkan.
 - Validasi stok, kuota, dan tunggakan dilaksanakan di server. Penyimpanan transaksi dan perubahan stok dilakukan bersama. Pengulangan aksi pengembalian terhadap transaksi yang sudah selesai tidak boleh menambah stok lagi.
 - Paginasi menyediakan nomor halaman untuk berpindah langsung. Tampilan publik menyesuaikan lebar layar. GSAP menggerakkan foto beranda, Motion menggerakkan hasil pencarian dan dialog, serta Lenis menangani scroll beranda. Animasi mengikuti preferensi Kurangi Gerakan.
-- Frontend menggunakan React, Vite, dan Tailwind CSS dengan tema biru langit. Backend menggunakan Node.js, Express, dan MySQL. Server berjalan di 127.0.0.1, jadi monitor presensi tersambung ke komputer server, misalnya sebagai monitor kedua. Pencarian ISBN ke internet memerlukan koneksi; tanpa koneksi, petugas mengisi data buku secara manual. Uji lokal dapat memakai data demo. Saat memindahkan instalasi, salin database bersama folder unggahan sampul.
+- Frontend menggunakan React, Vite, dan Tailwind CSS dengan tema biru langit. Backend menggunakan Node.js, Express, dan MySQL. Di laptop, server berjalan di 127.0.0.1 sehingga monitor presensi tersambung ke komputer itu. Versi online berjalan di Vercel dengan database TiDB Cloud (lihat DEPLOY-VERCEL.md), sehingga monitor cukup memakai browser yang terhubung ke internet. Pencarian ISBN ke internet memerlukan koneksi; tanpa koneksi, petugas mengisi data buku secara manual. Uji lokal dapat memakai data demo. Saat memindahkan instalasi, salin database bersama folder unggahan sampul.
 
 ## Kriteria penerimaan untuk demo
 

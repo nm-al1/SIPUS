@@ -86,25 +86,49 @@ router.get(
 router.post(
   '/login',
   wrap(async (req, res) => {
-    const [user] = await rows('SELECT * FROM users WHERE email=?', [
-      str(req.body.email, 100, 'Email'),
-    ]);
-    check(
-      user &&
-        typeof req.body.password === 'string' &&
-        (await bcrypt.compare(req.body.password, user.password)),
-      'Email atau kata sandi salah.',
-      401,
+    const email = str(req.body.email, 100, 'Email').toLowerCase();
+    // Online the login is public, so slow down password guessing per account.
+    const [recent] = await rows(
+      'SELECT COUNT(*) n FROM login_failures WHERE email=? AND failed_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE',
+      [email],
     );
+    check(Number(recent.n) < 10, 'Terlalu banyak percobaan masuk. Coba lagi 15 menit lagi.', 429);
+    const [user] = await rows('SELECT * FROM users WHERE email=?', [email]);
+    const valid = user && typeof req.body.password === 'string' &&
+      (await bcrypt.compare(req.body.password, user.password));
+    if (!valid) await rows('INSERT INTO login_failures(email,failed_at) VALUES(?,UTC_TIMESTAMP())', [email]);
+    check(valid, 'Email atau kata sandi salah.', 401);
+    await rows('DELETE FROM login_failures WHERE email=? OR failed_at<UTC_TIMESTAMP()-INTERVAL 1 DAY', [email]);
     const token = crypto.randomBytes(32).toString('hex');
+    // A kiosk session only unlocks attendance, so the student-facing monitor never holds staff access.
+    const scope = req.body.kiosk === true ? 'kiosk' : 'staff';
     await rows(
-      'INSERT INTO sessions VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))',
-      [digest(token), user.id],
+      'INSERT INTO sessions(token_hash,user_id,expires_at,scope) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR),?)',
+      [digest(token), user.id, scope],
     );
-    res.json({ token, user: { name: user.name, role: user.role } });
+    res.json({ token, scope, user: { name: user.name, role: user.role } });
   }),
 );
-// Public kiosk: a student records today's library visit with their NIS.
+router.use(
+  wrap(async (req, res, next) => {
+    const token = (req.headers.authorization || '').match(
+      /^Bearer ([a-f0-9]{64})$/,
+    )?.[1];
+    check(token, 'Silakan masuk sebagai petugas.', 401);
+    req.hash = digest(token);
+    const [user] = await rows(
+      'SELECT u.id,u.name,u.role,s.scope FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',
+      [req.hash],
+    );
+    check(user, 'Sesi berakhir. Silakan masuk kembali.', 401);
+    check(user.scope === 'staff' || ['/attendance', '/me', '/logout'].includes(req.path),
+      'Sesi monitor presensi hanya untuk mencatat kehadiran.', 403);
+    req.user = user;
+    next();
+  }),
+);
+router.get('/me', (req, res) => res.json(req.user));
+// Kiosk: an officer opens the monitor with a kiosk session; students record today's visit with their NIS.
 router.post(
   '/attendance',
   wrap(async (req, res) => {
@@ -124,23 +148,6 @@ router.post(
     res.json(result);
   }),
 );
-router.use(
-  wrap(async (req, res, next) => {
-    const token = (req.headers.authorization || '').match(
-      /^Bearer ([a-f0-9]{64})$/,
-    )?.[1];
-    check(token, 'Silakan masuk sebagai petugas.', 401);
-    req.hash = digest(token);
-    const [user] = await rows(
-      'SELECT u.id,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',
-      [req.hash],
-    );
-    check(user, 'Sesi berakhir. Silakan masuk kembali.', 401);
-    req.user = user;
-    next();
-  }),
-);
-router.get('/me', (req, res) => res.json(req.user));
 router.post(
   '/logout',
   wrap(async (req, res) => {
