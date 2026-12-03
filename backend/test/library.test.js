@@ -837,3 +837,20 @@ test('presensi kiosk mencatat sekali per hari dan masuk laporan serta Excel', as
   const [sheet] = await readWorkbook(Buffer.from(await exported.arrayBuffer()), { maxColumns: 5 });
   assert.deepEqual(sheet.rows.map((r) => r.values.slice(2)), [['NIS', 'Nama', 'Kelas'], ['HADIR1', 'Siswa HADIR1', 'X']]);
 });
+
+test('petugas login dapat membuat akun petugas baru yang langsung bisa masuk', async () => {
+  const account = { name: 'Petugas Baru', email: 'Baru@Local.test', password: 'sandi-baru-1' };
+  assert.equal((await call('/users', 'POST', account, null)).status, 401);
+  const created = await call('/users', 'POST', account);
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.data, { id: created.data.id, name: 'Petugas Baru', email: 'baru@local.test', role: 'petugas' });
+  assert.equal((await call('/users', 'POST', account)).status, 409);
+  assert.equal((await call('/users', 'POST', { ...account, email: 'lain@local.test', password: 'pendek' })).status, 400);
+  assert.equal((await call('/users', 'POST', { ...account, email: 'bukan-email' })).status, 400);
+  const list = (await call('/users')).data;
+  assert.ok(list.some((u) => u.email === 'baru@local.test'));
+  assert.ok(list.every((u) => !('password' in u)));
+  const login = await call('/login', 'POST', { email: 'baru@local.test', password: 'sandi-baru-1' }, null);
+  assert.equal(login.status, 200);
+  assert.equal((await call('/me', 'GET', undefined, login.data.token)).data.name, 'Petugas Baru');
+});

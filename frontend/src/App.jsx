@@ -22,6 +22,7 @@ import {
   CalendarDays,
   ArrowUpRight,
   Menu,
+  UserCog,
   X,
 } from 'lucide-react';
 import { Brand, Status, useData } from './components/Common';
@@ -29,6 +30,7 @@ import { Public, Login, Attendance } from './pages/Public';
 import Master from './pages/Master';
 import { Borrow, Returns } from './pages/Circulation';
 import ActiveLoans from './pages/ActiveLoans';
+import Staff from './pages/Staff';
 import { Dashboard, Reports, WhatsApp } from './pages/Operations';
 import api from './services/api';
 const screens = [
@@ -96,6 +98,14 @@ const screens = [
     FileText,
     [],
   ],
+  [
+    '/petugas',
+    'Akun petugas',
+    'Akun petugas',
+    'Tambah akun untuk petugas perpustakaan lain.',
+    UserCog,
+    ['users'],
+  ],
 ];
 function Workspace({ screen }) {
   const [path, , heading, desc, , resources] = screen,
@@ -140,6 +150,8 @@ function Workspace({ screen }) {
         return <WhatsApp info={props.reminders} reload={reload} />;
       case '/laporan':
         return <Reports {...props} />;
+      case '/petugas':
+        return <Staff users={props.users} reload={reload} />;
     }
   };
   return (

@@ -615,6 +615,27 @@ async function importMembers(req, res) {
   res.json(result);
 }
 router.post('/members/import/:action(preview|commit)', sheetUpload, wrap(importMembers));
+router.get('/users', wrap(async (req, res) => {
+  res.json(await rows('SELECT id,name,email,role,created_at FROM users ORDER BY name,id'));
+}));
+// Any signed-in officer can add another officer account; there is no public sign-up.
+router.post('/users', wrap(async (req, res) => {
+  const name = str(req.body.name, 100, 'Nama petugas');
+  const email = str(req.body.email, 100, 'Email').toLowerCase();
+  check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Email tidak valid.');
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  check(password.length >= 8 && password.length <= 72, 'Kata sandi minimal 8 karakter.');
+  try {
+    const result = await rows(
+      "INSERT INTO users(name,email,password,role) VALUES(?,?,?,'petugas')",
+      [name, email, await bcrypt.hash(password, 10)],
+    );
+    res.status(201).json({ id: result.insertId, name, email, role: 'petugas' });
+  } catch (error) {
+    check(error.code !== 'ER_DUP_ENTRY', 'Email sudah terdaftar.', 409);
+    throw error;
+  }
+}));
 router.post('/members', wrap(saveMember));
 router.put('/members/:id', wrap(saveMember));
 router.get(
