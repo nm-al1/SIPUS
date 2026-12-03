@@ -25,7 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { Brand, Status, useData } from './components/Common';
-import { Public, Login } from './pages/Public';
+import { Public, Login, Attendance } from './pages/Public';
 import Master from './pages/Master';
 import { Borrow, Returns } from './pages/Circulation';
 import ActiveLoans from './pages/ActiveLoans';
@@ -246,6 +246,7 @@ export default function App() {
         <Route path="/" element={<Public key="home" />} />
         <Route path="/katalog" element={<Public key="catalog" catalog />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/presensi" element={<Attendance />} />
         <Route path="/kalender" element={<Navigate to="/sirkulasi/aktif" replace />} />
         {screens.map((s) => (
           <Route path={s[0]} key={s[0]} element={<Guard screen={s} />} />

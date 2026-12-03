@@ -766,3 +766,74 @@ test('Excel siswa memvalidasi baris sebelum menyimpan dan ekspor dapat diimpor u
     new Set(['DKV/A "Projek"', 'DKV:A "Projek"']));
 });
 
+
+test('ISBN: normalisasi checksum, data internet, dan sampul hanya dari host tetap', async () => {
+  const { normalizeIsbn, lookupIsbn, fetchIsbnCover } = require('../src/utils/isbn');
+  assert.equal(normalizeIsbn('978-0-306-40615-7'), '9780306406157');
+  assert.equal(normalizeIsbn('0-8044-2957-X'), '080442957X');
+  assert.equal(normalizeIsbn('9780306406158'), null);
+  assert.equal(normalizeIsbn('BK-001'), null);
+  const asked = [];
+  const json = (data) => ({ ok: true, json: async () => data });
+  const found = await lookupIsbn('9780306406157', async (url) => {
+    asked.push(url);
+    return json({ 'ISBN:9780306406157': { title: 'Uji', subtitle: 'Lanjutan', authors: [{ name: 'A' }, { name: 'B' }], cover: {} } });
+  });
+  assert.deepEqual(found, { title: 'Uji: Lanjutan', author: 'A, B', cover: 'https://covers.openlibrary.org/b/isbn/9780306406157-L.jpg?default=false' });
+  assert.equal(asked.length, 1);
+  const google = await lookupIsbn('9780306406157', async (url) =>
+    url.includes('openlibrary') ? json({}) : json({ items: [{ volumeInfo: { title: 'Dari Google', authors: ['C'] } }] }));
+  assert.deepEqual(google, { title: 'Dari Google', author: 'C', cover: null });
+  assert.equal(await lookupIsbn('9780306406157', async () => { throw new Error('offline'); }), null);
+  const cover = fs.readFileSync(path.resolve(__dirname, '../../frontend/src/assets/sampul-buku/DEMO-1.webp'));
+  let coverUrl;
+  const fetched = await fetchIsbnCover('9780306406157', async (url) => {
+    coverUrl = url;
+    return { ok: true, arrayBuffer: async () => cover };
+  });
+  assert.equal(coverUrl.startsWith('https://covers.openlibrary.org/'), true);
+  assert.equal(fetched.extension, 'webp');
+  assert.equal(await fetchIsbnCover('9780306406157', async () => ({ ok: true, arrayBuffer: async () => Buffer.from('bukan gambar') })), null);
+
+  const book = (await call('/books', 'POST', { title: 'Buku ISBN', author: 'Tim', isbn: '978-0-306-40615-7', total: 2 })).data.id;
+  const byIsbn = (await call('/books/lookup?isbn=9780306406157')).data;
+  assert.equal(byIsbn.found, true);
+  assert.equal(byIsbn.book.id, book);
+  assert.equal(byIsbn.book.stock, 2);
+  await call('/books', 'POST', { title: 'Buku kode', author: 'Tim', isbn: 'BK-ISBN-1', total: 1 });
+  assert.equal((await call('/books/lookup?isbn=bk-isbn-1')).data.book.title, 'Buku kode');
+  assert.deepEqual((await call('/books/lookup?isbn=KODE-TIDAK-ADA')).data, { found: false, isbn: 'KODE-TIDAK-ADA', suggestion: null });
+  assert.equal((await call('/books/lookup?isbn=9780306406157', 'GET', undefined, null)).status, 401);
+});
+
+test('presensi kiosk mencatat sekali per hari dan masuk laporan serta Excel', async () => {
+  const add = async (member_code, status) => (await call('/members', 'POST', {
+    member_code, name: 'Siswa ' + member_code, class_name: 'X', phone_owner: 'siswa', phone: '', status,
+  })).data.id;
+  await add('HADIR1', 'active');
+  await add('HADIR2', 'inactive');
+  const first = await call('/attendance', 'POST', { nis: 'HADIR1' }, null);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.name, 'Siswa HADIR1');
+  assert.equal(first.data.class_name, 'X');
+  assert.equal(first.data.already, false);
+  assert.match(first.data.time, /^\d{2}\.\d{2}$/);
+  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR1' }, null)).data.already, true);
+  assert.equal((await call('/attendance', 'POST', { nis: 'HADIR2' }, null)).status, 404);
+  assert.equal((await call('/attendance', 'POST', { nis: 'TIDAK-ADA' }, null)).status, 404);
+  assert.equal((await call('/attendance', 'POST', {}, null)).status, 400);
+
+  const day = wita().slice(0, 10);
+  const report = (await call('/reports?type=attendance&from=' + day + '&to=' + day)).data;
+  assert.deepEqual(report.map((r) => [r.member_code, r.class_name]), [['HADIR1', 'X']]);
+  assert.deepEqual((await call('/reports?type=attendance&from=' + shift(day, -2) + '&to=' + shift(day, -1))).data, []);
+  assert.equal((await call('/reports?type=attendance&from=' + day + '&to=' + shift(day, -1))).status, 400);
+  assert.equal((await call('/reports?type=attendance', 'GET', undefined, null)).status, 401);
+
+  const exported = await fetch(base + '/api/attendance/export.xlsx?from=' + day + '&to=' + day, {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  const { readWorkbook } = require('../src/utils/student-workbook');
+  const [sheet] = await readWorkbook(Buffer.from(await exported.arrayBuffer()), { maxColumns: 5 });
+  assert.deepEqual(sheet.rows.map((r) => r.values.slice(2)), [['NIS', 'Nama', 'Kelas'], ['HADIR1', 'Siswa HADIR1', 'X']]);
+});

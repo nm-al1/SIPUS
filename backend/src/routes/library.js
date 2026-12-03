@@ -7,6 +7,7 @@ const { mime, columns, workbook, writeWorkbook, readWorkbook } = require('../uti
 const readZip = require('../utils/zip-reader');
 const { validateCover, withCoverUploads } = require('../utils/book-covers');
 const { normalizeClassName, classKey } = require('../utils/class-name');
+const { normalizeIsbn, lookupIsbn, fetchIsbnCover } = require('../utils/isbn');
 const { pool, transaction } = require('../config/db');
 const {
   due,
@@ -101,6 +102,26 @@ router.post(
       [digest(token), user.id],
     );
     res.json({ token, user: { name: user.name, role: user.role } });
+  }),
+);
+// Public kiosk: a student records today's library visit with their NIS.
+router.post(
+  '/attendance',
+  wrap(async (req, res) => {
+    const nis = str(req.body.nis, 50, 'NIS');
+    const now = wita().slice(0, 19).replace('T', ' ');
+    const day = now.slice(0, 10);
+    const result = await transaction(async (db) => {
+      const [member] = await rows(
+        "SELECT m.id,m.name,COALESCE(c.name,'') class_name FROM members m LEFT JOIN classes c ON c.id=m.class_id WHERE m.member_code=? AND m.status='active'",
+        [nis], db,
+      );
+      check(member, 'NIS tidak terdaftar sebagai siswa aktif. Hubungi petugas.', 404);
+      const added = await rows('INSERT IGNORE INTO attendance(member_id,day,checked_at) VALUES(?,?,?)', [member.id, day, now], db);
+      const [entry] = await rows("SELECT DATE_FORMAT(checked_at,'%H.%i') time FROM attendance WHERE member_id=? AND day=?", [member.id, day], db);
+      return { name: member.name, class_name: member.class_name, time: entry.time, already: !added.affectedRows };
+    });
+    res.json(result);
   }),
 );
 router.use(
@@ -198,9 +219,12 @@ async function bookForm(req) {
   }
 }
 async function saveBook(req, res) {
-  const { data, file } = await bookForm(req);
-  const book = bookInput(data);
-  const extension = file ? validateCover(file) : null;
+  const form = await bookForm(req);
+  const book = bookInput(form.data);
+  const isbn = !form.file && form.data?.cover_from_isbn === true ? normalizeIsbn(book.isbn) : null;
+  const remote = isbn ? await fetchIsbnCover(isbn) : null;
+  const file = form.file || remote?.file;
+  const extension = form.file ? validateCover(form.file) : remote?.extension;
   const id = req.params.id ? integer(req.params.id, 1) : null;
   const saved = await withCoverUploads((store) => transaction(async (db) => {
     if (id) {
@@ -213,6 +237,16 @@ async function saveBook(req, res) {
   }));
   res.json({ id: saved });
 }
+router.get('/books/lookup', wrap(async (req, res) => {
+  const code = str(req.query.isbn, 50, 'ISBN / kode koleksi');
+  const isbn = normalizeIsbn(code);
+  const [book] = await rows(
+    inventory + " WHERE UPPER(REPLACE(REPLACE(b.isbn,'-',''),' ',''))=? LIMIT 1",
+    [isbn || code.replace(/[\s-]/g, '').toUpperCase()],
+  );
+  if (book) return res.json({ found: true, book });
+  res.json({ found: false, isbn: isbn || code, suggestion: isbn ? await lookupIsbn(isbn) : null });
+}));
 router.post('/books', bookUpload, wrap(saveBook));
 router.put('/books/:id', bookUpload, wrap(saveBook));
 router.delete(
@@ -624,31 +658,50 @@ router.get(
     });
   }),
 );
+function reportRange({ from = '', to = '' }) {
+  for (const value of [from, to]) {
+    if (!value) continue;
+    const parsed = new Date(value + 'T00:00:00Z');
+    check(
+      typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        !Number.isNaN(+parsed) &&
+        parsed.toISOString().slice(0, 10) === value,
+      'Tanggal laporan tidak valid.',
+    );
+  }
+  check(!from || !to || from <= to, 'Tanggal akhir mendahului tanggal awal.');
+  return [from || '1000-01-01', to || '9999-12-31'];
+}
+const attendanceRows = ([from, to]) => rows(
+  `SELECT a.id,a.day,DATE_FORMAT(a.checked_at,'%H.%i') time,m.member_code,m.name,COALESCE(c.name,'') class_name
+  FROM attendance a JOIN members m ON m.id=a.member_id LEFT JOIN classes c ON c.id=m.class_id
+  WHERE a.day BETWEEN ? AND ? ORDER BY a.day,a.checked_at,a.id`,
+  [from, to],
+);
+router.get('/attendance/export.xlsx', wrap(async (req, res) => {
+  const list = await attendanceRows(reportRange(req.query));
+  const sheet = await writeWorkbook([{
+    name: 'Kehadiran',
+    rows: [['Tanggal', 'Jam', 'NIS', 'Nama', 'Kelas'], ...list.map((a) => [a.day, a.time, a.member_code, a.name, a.class_name])],
+  }], [3]);
+  res.type(mime).attachment('Kehadiran-SIPUS.xlsx').send(sheet);
+}));
 router.get(
   '/reports',
   wrap(async (req, res) => {
-    const { type = 'loans', from = '', to = '' } = req.query;
-    check(['books', 'loans'].includes(type), 'Jenis laporan tidak valid.');
+    const { type = 'loans' } = req.query;
+    check(['books', 'loans', 'attendance'].includes(type), 'Jenis laporan tidak valid.');
     if (type === 'books')
       return res.json(await rows(inventory + ' ORDER BY b.title'));
-    for (const value of [from, to]) {
-      if (!value) continue;
-      const parsed = new Date(value + 'T00:00:00Z');
-      check(
-        typeof value === 'string' &&
-          /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-          !Number.isNaN(+parsed) &&
-          parsed.toISOString().slice(0, 10) === value,
-        'Tanggal laporan tidak valid.',
-      );
-    }
-    check(!from || !to || from <= to, 'Tanggal akhir mendahului tanggal awal.');
+    const range = reportRange(req.query);
+    if (type === 'attendance') return res.json(await attendanceRows(range));
     const result = await transaction(async (db) => {
       const holidays = await loadCalendar(db, 'FOR SHARE');
       const day = today();
       const found = await rows(
         loans + ' WHERE l.borrow_date BETWEEN ? AND ? ORDER BY l.borrow_date,l.id',
-        [from || '1000-01-01', to || '9999-12-31'],
+        range,
         db,
       );
       return found.map((l) => summary(l, day, holidays));

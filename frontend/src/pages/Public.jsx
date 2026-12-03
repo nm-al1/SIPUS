@@ -105,6 +105,7 @@ function Header() {
               Beranda
             </NavLink>
             <NavLink to="/katalog">Katalog buku</NavLink>
+            <NavLink to="/presensi">Presensi</NavLink>
             <RulesLink />
           </nav>
           <Link className="btn staff-entry" to={staff.to}>
@@ -456,6 +457,69 @@ export function Login() {
           </button>
           <Link to="/katalog" className="login-back">
             <ArrowLeft size={16} aria-hidden="true" /> Kembali ke katalog
+          </Link>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+// Kiosk on the library monitor: students scan or type their NIS on arrival.
+export function Attendance() {
+  const input = useRef(null),
+    [nis, setNis] = useState(''),
+    [busy, setBusy] = useState(false),
+    [result, setResult] = useState(null),
+    [error, setError] = useState('');
+  useEffect(() => {
+    if (!result && !error) return;
+    const timer = setTimeout(() => {
+      setResult(null);
+      setError('');
+      input.current?.focus();
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [result, error]);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setResult(null);
+    setError('');
+    try {
+      setResult(await api.post('/attendance', { nis }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setNis('');
+      setBusy(false);
+      input.current?.focus();
+    }
+  }
+  return (
+    <main className="login-screen">
+      <section className="login attendance page-enter" aria-labelledby="attendance-title">
+        <header className="login-heading">
+          <Brand />
+          <h1 id="attendance-title">Presensi pengunjung</h1>
+          <p>Scan kartu atau ketik NIS, lalu tekan Enter.</p>
+        </header>
+        <form onSubmit={submit}>
+          <Field label="Nomor induk siswa">
+            <input ref={input} autoFocus required inputMode="numeric" autoComplete="off"
+              value={nis} onChange={(e) => setNis(e.target.value)} disabled={busy} />
+          </Field>
+          <button className="login-submit" disabled={busy}>
+            {busy ? 'Mencatat…' : 'Catat kehadiran'}
+          </button>
+          {result && (
+            <div className="notice" role="status">
+              {result.already ? 'Sudah tercatat hari ini' : 'Selamat datang'}, <b>{result.name}</b>
+              {result.class_name ? ' (' + result.class_name + ')' : ''} · {result.time} WITA
+            </div>
+          )}
+          <Status error>{error}</Status>
+          <Link to="/" className="login-back">
+            <ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda
           </Link>
         </form>
       </section>

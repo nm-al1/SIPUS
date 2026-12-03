@@ -106,6 +106,10 @@ async function setup() {
       id INT AUTO_INCREMENT PRIMARY KEY, loan_id INT NOT NULL, target VARCHAR(20),
       state VARCHAR(20) NOT NULL, reason VARCHAR(255), provider_id VARCHAR(100),
       attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(loan_id) REFERENCES borrowings(id))`);
+    await db.query(`CREATE TABLE IF NOT EXISTS attendance (
+      id INT AUTO_INCREMENT PRIMARY KEY, member_id INT NOT NULL, day DATE NOT NULL, checked_at DATETIME NOT NULL,
+      UNIQUE KEY attendance_member_day (member_id, day), KEY attendance_day (day),
+      FOREIGN KEY(member_id) REFERENCES members(id))`);
   } finally {
     await db.end();
   }

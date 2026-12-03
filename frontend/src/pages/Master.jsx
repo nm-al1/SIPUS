@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, ScanBarcode } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Field,
@@ -39,7 +39,9 @@ export default function Master({ students = false, data, classes = [], reload })
     [edit, setEdit] = useState(null),
     [cover, setCover] = useState(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [scan, setScan] = useState(''),
+    [scanNote, setScanNote] = useState('');
   const resource = students ? 'members' : 'books',
     label = students ? 'siswa' : 'buku';
   const requestedClass = students ? params.get('kelas') : null;
@@ -89,6 +91,28 @@ export default function Master({ students = false, data, classes = [], reload })
       setError(e.message);
     } finally {
       setBusy(false);
+    }
+  }
+  async function lookup(e) {
+    e.preventDefault();
+    setScanNote('');
+    try {
+      const result = await api.get('/books/lookup', { params: { isbn: scan } });
+      setScan('');
+      if (result.found) return begin(result.book);
+      const hint = result.suggestion;
+      setScanNote(hint
+        ? 'ISBN belum terdaftar. Form diisi dari data internet, periksa sebelum menyimpan.'
+        : 'ISBN belum terdaftar dan data internet tidak ditemukan. Lengkapi form secara manual.');
+      begin({
+        isbn: result.isbn,
+        title: hint?.title,
+        author: hint?.author,
+        cover_from_isbn: Boolean(hint?.cover),
+        cover_preview: hint?.cover,
+      });
+    } catch (err) {
+      setScanNote(err.message);
     }
   }
   async function archive() {
@@ -177,6 +201,16 @@ export default function Master({ students = false, data, classes = [], reload })
           Tambah {label}
         </button>
       </div>
+      {!students && (
+        <form className="toolbar isbn-scan" onSubmit={lookup}>
+          <Field label="Scan atau ketik ISBN">
+            <input value={scan} onChange={(e) => setScan(e.target.value)} inputMode="numeric"
+              autoComplete="off" required placeholder="Arahkan scanner ke barcode buku" />
+          </Field>
+          <button><ScanBarcode size={18} aria-hidden="true" /> Cari ISBN</button>
+        </form>
+      )}
+      <Status>{scanNote}</Status>
       {students
         ? <StudentExcel students={filtered} reload={reload} />
         : <BookBatch books={filtered} reload={reload} />}

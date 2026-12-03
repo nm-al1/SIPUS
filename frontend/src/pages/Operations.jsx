@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Download,
   LibraryBig,
   Clock3,
   Printer,
@@ -22,12 +23,20 @@ import {
   useData,
 } from '../components/Common';
 import api from '../services/api';
-import emblem from '../assets/logo/lambang.png';
-const schoolName = 'Perpustakaan SMK Mutiara Ilmu Makassar';
+import download from '../services/download';
+import provinceLogo from '../assets/logo/kop-sulsel.png';
+import foundationLogo from '../assets/logo/kop-yayasan.jpg';
 const letterhead = (
   <div className="letterhead">
-    <img src={emblem} alt="" width={40} height={40} />
-    <strong>{schoolName}</strong>
+    <img src={provinceLogo} alt="" width={56} height={72} />
+    <div>
+      <span>Dinas Pendidikan Propinsi Sulawesi Selatan</span>
+      <span>Yayasan Mutiara Ilmu Hikmah</span>
+      <strong>SMKS Mutiara Ilmu</strong>
+      <span>Akreditasi “A” · NPSN 40307383 · NSS 32219014073 · NIS 320730</span>
+      <small>Jln. Pa’bongkaya Kelurahan Laikang Kecamatan Biringkanaya Kota Makassar Prov. Sulawesi Selatan, Kode Pos 90243, Telp. (0411) 552874</small>
+    </div>
+    <img src={foundationLogo} alt="" width={56} height={72} />
   </div>
 );
 export function Dashboard({ dashboard }) {
@@ -227,40 +236,63 @@ export function WhatsApp({ info, reload }) {
     </>
   );
 }
+const todayWita = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
+const reportKinds = {
+  Sirkulasi: {
+    type: 'loans',
+    period: 'Periode pinjam ',
+    headers: ['Kode', 'Siswa', 'Buku', 'Jml', 'Pinjam', 'Status', 'Denda'],
+    cells: (l) => [l.borrow_code, l.member_name, l.title, l.quantity, date(l.borrow_date), l.state, rupiah(l.fine)],
+  },
+  Inventaris: {
+    type: 'books',
+    headers: ['Judul', 'Rak', 'Total', 'Dipinjam', 'Hilang', 'Tersedia'],
+    cells: (b) => [b.title, b.shelf || '—', b.total, b.borrowed, b.lost, b.stock],
+  },
+  Kehadiran: {
+    type: 'attendance',
+    period: 'Kunjungan ',
+    headers: ['Tanggal', 'Jam', 'NIS', 'Nama', 'Kelas'],
+    cells: (a) => [date(a.day), a.time, a.member_code, a.name, a.class_name || 'Belum Ada Kelas'],
+  },
+};
 export function Reports() {
   const [kind, setKind] = useState('Sirkulasi'),
     [from, setFrom] = useState(''),
-    [to, setTo] = useState('');
-  const circulation = kind === 'Sirkulasi',
-    invalid = circulation && from && to && from > to;
-  const params = new URLSearchParams({ type: circulation ? 'loans' : 'books' });
-  if (circulation && from) params.set('from', from);
-  if (circulation && to) params.set('to', to);
+    [to, setTo] = useState(''),
+    [exportError, setExportError] = useState('');
+  const report = reportKinds[kind],
+    dated = Boolean(report.period),
+    invalid = dated && from && to && from > to;
+  const params = new URLSearchParams({ type: report.type });
+  if (dated && from) params.set('from', from);
+  if (dated && to) params.set('to', to);
   const { data, error, loading } = useData(['/reports?' + params.toString()]);
   const found = data?.[0] || [];
-  const rows = circulation
-    ? found.map((l) => ({
-        id: l.id,
-        cells: [
-          l.borrow_code,
-          l.member_name,
-          l.title,
-          l.quantity,
-          date(l.borrow_date),
-          l.state,
-          rupiah(l.fine),
-        ],
-      }))
-    : found.map((b) => ({
-        id: b.id,
-        cells: [b.title, b.shelf || '—', b.total, b.borrowed, b.lost, b.stock],
-      }));
+  const rows = found.map((item, i) => ({ id: item.id ?? i, cells: report.cells(item) }));
+  function chooseKind(next) {
+    setKind(next);
+    if (next === 'Kehadiran' && !from && !to) {
+      setFrom(todayWita());
+      setTo(todayWita());
+    }
+  }
+  async function exportAttendance() {
+    setExportError('');
+    try {
+      const query = Object.fromEntries([...params].filter(([key]) => key !== 'type'));
+      download(await api.get('/attendance/export.xlsx', { params: query, responseType: 'blob' }),
+        'Kehadiran-SIPUS-' + (from || 'awal') + '_' + (to || 'sekarang') + '.xlsx');
+    } catch (e) {
+      setExportError(e.message);
+    }
+  }
   const reportHeading = (
     <>
       <h2>Laporan {kind.toLowerCase()}</h2>
       <p>
-        {circulation
-          ? 'Periode pinjam ' + (from ? date(from) : 'awal pencatatan') + ' – ' + (to ? date(to) : 'sekarang')
+        {dated
+          ? report.period + (from ? date(from) : 'awal pencatatan') + ' – ' + (to ? date(to) : 'sekarang')
           : 'Posisi stok saat laporan dibuka'}
       </p>
       <small>Dicetak {new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA · {rows.length} data</small>
@@ -276,14 +308,13 @@ export function Reports() {
     <>
       <div className="panel toolbar filters">
         <Field label="Jenis laporan">
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option>Sirkulasi</option>
-            <option>Inventaris</option>
+          <select value={kind} onChange={(e) => chooseKind(e.target.value)}>
+            {Object.keys(reportKinds).map((name) => <option key={name}>{name}</option>)}
           </select>
         </Field>
-        {circulation && (
+        {dated && (
           <>
-            <Field label="Pinjam sejak">
+            <Field label={kind === 'Kehadiran' ? 'Tanggal sejak' : 'Pinjam sejak'}>
               <input
                 type="date"
                 value={from}
@@ -299,6 +330,17 @@ export function Reports() {
             </Field>
           </>
         )}
+        {kind === 'Kehadiran' && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={Boolean(invalid || loading || error)}
+            onClick={exportAttendance}
+          >
+            <Download size={17} />
+            Unduh Excel
+          </button>
+        )}
         <button
           disabled={Boolean(invalid || loading || error)}
           onClick={() => window.print()}
@@ -307,6 +349,7 @@ export function Reports() {
           Cetak A4
         </button>
       </div>
+      <Status error>{exportError}</Status>
       {invalid ? (
         <Status error>Tanggal akhir mendahului tanggal awal.</Status>
       ) : error ? (
@@ -325,9 +368,7 @@ export function Reports() {
                 filterKey={JSON.stringify([kind, from, to])}
                 printHeader={mode === 'print-only' ? <>{letterhead}{reportHeading}</> : undefined}
                 printFooter={mode === 'print-only' ? signatures : undefined}
-                headers={circulation
-                  ? ['Kode', 'Siswa', 'Buku', 'Jml', 'Pinjam', 'Status', 'Denda']
-                  : ['Judul', 'Rak', 'Total', 'Dipinjam', 'Hilang', 'Tersedia']}
+                headers={report.headers}
                 rows={rows}
                 empty="Tidak ada data untuk periode ini."
               />

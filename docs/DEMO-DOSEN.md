@@ -5,11 +5,13 @@ Di laptop proyek, klik dua kali **Mulai-Demo.cmd**. Launcher menyiapkan skema da
 ## Urutan presentasi
 
 1. Buka **Katalog** tanpa login. Cari “Jaringan”, buka detail buku, lalu tunjukkan rak dan stok.
+1. Buka **Presensi** dari menu beranda (`/presensi`). Ketik atau scan NIS **240101**, lalu Enter. Halaman menampilkan nama, kelas, dan jam. Ulangi NIS yang sama untuk menunjukkan "Sudah tercatat hari ini".
 2. Masuk melalui **Login petugas**. Email dan kata sandi lokal dihasilkan saat penyiapan dan tersimpan di `backend/.env.demo.local`. Buka file tersebut di editor sebelum presentasi.
 3. Di **Peminjaman**, masukkan NIS **240101**, pilih **Cek NIS**, lalu pinjam satu buku. Tunjukkan tanggal jatuh tempo dan perubahan stok di **Buku dan stok**.
 4. Buka **Pengembalian**, cari kode pinjam baru, pilih **Rincian → Catat buku diterima fisik**. Pinjaman tepat waktu langsung selesai. Riwayatnya tersedia melalui filter **Selesai**.
 5. Coba pinjam dengan NIS **240102**. Siswa contoh memiliki transaksi terlambat **DEMO-DENDA**. Buka transaksi itu, catat penerimaan fisik, lalu perlihatkan bahwa stok masih terpinjam dan denda masih terutang. Setelah menerima uang, pilih **Konfirmasi pembayaran tunai**. Kini siswa dapat meminjam lagi dan stok kembali tersedia. Skenario ini memakai satu transaksi persisten. Jika sudah diselesaikan saat latihan, siapkan transaksi contoh baru untuk presentasi dengan `npm run demo:denda` di folder backend.
-6. Buka **Laporan**, pilih sirkulasi atau inventaris, periksa hasil, lalu **Cetak A4** dan pilih printer atau simpan PDF.
+6. Di **Buku dan stok**, scan atau ketik ISBN buku di kolom **Scan atau ketik ISBN**. Buku terdaftar langsung terbuka dengan stoknya. ISBN baru membuka form tambah yang terisi dari data internet jika tersedia.
+6. Buka **Laporan**, pilih sirkulasi, inventaris, atau kehadiran, periksa hasil, lalu **Cetak A4** dan pilih printer atau simpan PDF. Setiap halaman memuat kop resmi sekolah. Laporan kehadiran juga bisa diunduh lewat **Unduh Excel**.
 7. Untuk pengingat sebelum jatuh tempo, ikuti [panduan pengiriman WhatsApp](FONNTE-DEMO.md).
 
 ## Sepuluh siswa demo
@@ -41,16 +43,16 @@ Semua nama, kode koleksi, dan transaksi awal adalah data contoh. Data tersimpan 
 
 ## API untuk integrasi UI
 
-Semua rute memakai awalan `/api`. Katalog publik tersedia melalui `GET /catalog`. `POST /login` menerima email dan password serta menghasilkan token sesi. UI mengirim `Authorization: Bearer <token>` untuk area petugas. Sesi berlaku delapan jam dan dicabut oleh `POST /logout`.
+Semua rute memakai awalan `/api`. Katalog publik tersedia melalui `GET /catalog`, dan presensi kiosk melalui `POST /attendance` dengan `nis`. `POST /login` menerima email dan password serta menghasilkan token sesi. UI mengirim `Authorization: Bearer <token>` untuk area petugas. Sesi berlaku delapan jam dan dicabut oleh `POST /logout`.
 
 | Alur | Rute |
 | --- | --- |
 | Ringkasan dan kalender | `GET /dashboard`, `GET /calendar` |
-| Buku | `GET /books`, `POST /books`, `PUT /books/:id`, `DELETE /books/:id` untuk mengarsipkan |
+| Buku | `GET /books`, `POST /books`, `PUT /books/:id`, `DELETE /books/:id` untuk mengarsipkan, `GET /books/lookup?isbn=` untuk scan ISBN |
 | Siswa dan izin pengingat | `GET /members`, `POST /members`, `PUT /members/:id` termasuk penonaktifan |
 | Pinjaman dan riwayat | `GET /loans`, `POST /loans` dengan member_id, book_id, quantity |
 | Pengembalian | `POST /loans/:id/receive` dan `POST /loans/:id/pay` dengan amount sesuai denda |
-| Laporan | `GET /reports?type=books` atau `GET /reports?type=loans&from=YYYY-MM-DD&to=YYYY-MM-DD` |
+| Laporan | `GET /reports?type=books`, `GET /reports?type=loans&from=YYYY-MM-DD&to=YYYY-MM-DD`, atau `type=attendance` dengan rentang yang sama; Excel kehadiran di `GET /attendance/export.xlsx?from=&to=` |
 | Pengingat | `GET /reminders`, `POST /reminders/:id/retry`, `POST /reminders/:id/confirm` setelah pemeriksaan HP |
 
 Riwayat pinjaman mencatat ID petugas penerima buku dan petugas pelunasan melalui `received_by` dan `paid_by`. Daftar pinjaman dan laporan sirkulasi juga mengembalikan nama petugas. Transaksi lama tetap bisa dibuka dengan nilai kosong jika petugasnya belum pernah dicatat.

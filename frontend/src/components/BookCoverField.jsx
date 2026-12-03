@@ -19,13 +19,17 @@ export default function BookCoverField({ book, file, onChange, disabled }) {
     <div className="book-cover-field">
       {file && preview
         ? <img src={preview} className="book-cover book-cover-detail" width="100" height="142" alt="Pratinjau sampul baru" />
-        : <BookCover book={book} size="detail" />}
+        : book.cover_from_isbn
+          ? <img src={book.cover_preview} className="book-cover book-cover-detail" width="100" height="142" alt="Sampul dari data ISBN" />
+          : <BookCover book={book} size="detail" />}
       <div>
         <Field label="Foto sampul">
           <input ref={input} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             disabled={disabled} onChange={(event) => onChange(event.target.files?.[0] || null)} />
         </Field>
-        <small>JPG, PNG, atau WebP. Maksimal 5 MB.</small>
+        <small>{book.cover_from_isbn && !file
+          ? 'Sampul dari data ISBN akan disimpan. Pilih file untuk menggantinya.'
+          : 'JPG, PNG, atau WebP. Maksimal 5 MB.'}</small>
         {file && (
           <button type="button" className="linkbtn" disabled={disabled} onClick={() => {
             input.current.value = '';
