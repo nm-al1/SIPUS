@@ -85,37 +85,33 @@ async function seedLoan(db, userId, scenario) {
   );
 }
 
+// Real collection photographed at the partner library; codes are temporary until ISBNs are recorded.
 async function seedBooks(db) {
   const books = [
-    ['Administrasi Infrastruktur Jaringan', 'Rudi Hartono', 'TJKT', 'A-02', 8],
-    ['Praktikum Akuntansi Perusahaan', 'Sri Wahyuni', 'Akuntansi', 'B-01', 6],
-    ['Modul Projek Ilmu Pengetahuan', 'Eko Prasetyo', 'Umum', 'C-03', 10],
-    ['Pemeliharaan Kelistrikan Kendaraan', 'Sutrisno', 'Otomotif', 'D-01', 4],
-    ['Dasar Desain Komunikasi Visual', 'Tim DKV', 'DKV', 'A-03', 5],
-    ['Pemrograman Web untuk SMK', 'Tim PPLG', 'PPLG', 'A-01', 9],
-    ['Algoritma dan Logika Pemrograman', 'Tim PPLG', 'PPLG', 'A-01', 8, 'Latihan menyusun algoritma, diagram alir, percabangan, dan perulangan.'],
-    ['Basis Data Relasional', 'Tim PPLG', 'PPLG', 'A-01', 6, 'Pengantar tabel, relasi, dan kueri SQL melalui contoh inventaris sekolah.'],
-    ['Desain Antarmuka Digital', 'Tim DKV', 'DKV', 'A-03', 4, 'Panduan menyusun wireframe, hierarki visual, dan prototipe antarmuka.'],
-    ['Fotografi Produk untuk Pemula', 'Tim DKV', 'DKV', 'A-03', 0, 'Latihan komposisi, pencahayaan, dan pemotretan produk dengan alat sederhana.'],
-    ['Jaringan Komputer Dasar', 'Tim TJKT', 'TJKT', 'A-02', 9, 'Pengenalan perangkat jaringan, topologi, dan pengalamatan IP.'],
-    ['Keamanan Siber untuk Pelajar', 'Tim TJKT', 'TJKT', 'A-02', 5, 'Materi perlindungan akun, kata sandi, dan pengenalan phishing.'],
-    ['Komunikasi Bisnis', 'Tim Akuntansi', 'Akuntansi', 'B-01', 7, 'Contoh surat, laporan singkat, dan presentasi dalam kegiatan bisnis.'],
-    ['Laporan Keuangan Usaha Kecil', 'Tim Akuntansi', 'Akuntansi', 'B-01', 1, 'Studi kasus pencatatan transaksi dan penyusunan laporan usaha kecil.'],
-    ['Matematika Terapan untuk SMK', 'Tim Matematika', 'Umum', 'C-03', 12, 'Soal terapan tentang pengukuran, persentase, dan pembacaan grafik.'],
-    ['Penulisan Laporan Praktik Kerja', 'Tim Bahasa', 'Umum', 'C-03', 3, 'Panduan menyusun laporan praktik kerja dari catatan lapangan hingga lampiran.'],
-    ['Pengenalan Motor Bensin', 'Tim Otomotif', 'Otomotif', 'D-01', 5, 'Pengenalan komponen, siklus kerja, dan perawatan dasar motor bensin.'],
-    ['Perawatan Berkala Sepeda Motor', 'Tim Otomotif', 'Otomotif', 'D-01', 0, 'Daftar pemeriksaan berkala untuk oli, rem, ban, dan sistem penggerak.'],
-    ['Projek Kewirausahaan Siswa', 'Tim Kewirausahaan', 'Umum', 'C-03', 6, 'Latihan menyiapkan ide usaha, anggaran, dan presentasi produk siswa.'],
-    ['Tipografi dan Tata Letak', 'Tim DKV', 'DKV', 'A-03', 2, 'Contoh penggunaan jenis huruf, grid, dan hierarki untuk media cetak.'],
+    ['BK-001', 'Ensiklopedia Kewarganegaraan Jilid 6', 'Tim Penyusun', 'Ensiklopedia', 'B-01'],
+    ['BK-002', 'Microsoft Office 365: Aplikasi Perkantoran Online untuk Bisnis', 'Wahana Komputer', 'Komputer dan TI', 'A-01', 'Seri Belajar Sekejap. Penerbit Andi.'],
+    ['BK-003', '19 Jam Belajar Cepat Arduino (Edisi Revisi)', 'Setiawardhana, Sigit Wasista, Delima Ayu S.', 'Komputer dan TI', 'A-01', 'Dilengkapi CD tutorial. Penerbit Bumi Aksara.'],
+    ['BK-004', 'Ensiklopedi Ilmu Pengetahuan Alam untuk Pelajar', 'Vicky Dewi', 'Ensiklopedia', 'B-01'],
+    ['BK-005', 'Kupas Tuntas Adobe Flash Pro CC 2014', 'Madcoms', 'Komputer dan TI', 'A-01', 'Penerbit Andi.'],
+    ['BK-006', 'Menggunakan, Merawat, dan Memperbaiki Peralatan Dapur', 'Drs. Daryanto', 'Keterampilan dan Teknik', 'C-01', 'Penerbit Bumi Aksara.'],
+    ['BK-007', 'Menggunakan, Merawat, dan Memperbaiki Peralatan Listrik Rumah Tangga', 'Drs. Daryanto', 'Keterampilan dan Teknik', 'C-01', 'Penerbit Bumi Aksara.'],
+    ['BK-008', 'Membangun Aplikasi Android, Web dan Web Service', 'Eko Budi Setiawan, Angga Try Ramdany', 'Komputer dan TI', 'A-01', 'Android Studio, VS Code, CRUD Android dan web, web service JSON, hingga hosting. Penerbit Informatika.'],
+    ['BK-009', 'Pendidikan Karakter: Menjawab Tantangan Krisis Multidimensional', 'Masnur Muslich', 'Pendidikan dan Sastra', 'D-01', 'Penerbit Bumi Aksara.'],
+    ['BK-010', 'Microsoft Office 365 All-in-One For Dummies', 'Peter Weverka', 'Komputer dan TI', 'A-01', 'Sepuluh buku dalam satu. Penerbit Wiley.'],
+    ['BK-011', 'Handbook Data Warehouse: Teori dan Praktik Berbasiskan Open Source', 'I Putu Agus Eka Pratama', 'Komputer dan TI', 'A-01', 'Data warehouse, OLAP, ETL, dan praktik Pentaho serta Talend. Penerbit Informatika.'],
+    ['BK-012', 'Ensiklopedia Teknik Informasi dan Telekomunikasi: Seri Internet', 'Asrori', 'Ensiklopedia', 'B-01'],
+    ['BK-013', 'Ensiklopedia Teknologi Informasi dan Komunikasi: Perangkat Lunak', 'Agung Kurniawan', 'Ensiklopedia', 'B-01'],
+    ['BK-014', 'Ensiklopedia Pahlawan Indonesia Jilid 2', 'Wahidah Idrus, S.Pd., dkk.', 'Ensiklopedia', 'B-01', 'Penerbit Jendela Puspita.'],
+    ['BK-015', 'Guru Aini', 'Andrea Hirata', 'Pendidikan dan Sastra', 'D-01', 'Novel pertama Trilogi Guru Aini. Penerbit Bentang.'],
   ];
-  for (const [i, [title, author, category, shelf, stock, description = null]] of books.entries()) {
+  for (const [code, title, author, category, shelf, description = null] of books) {
     await db.execute(
       'INSERT INTO categories(name) VALUES(?) ON DUPLICATE KEY UPDATE id=id',
       [category],
     );
     await db.execute(
-      'INSERT INTO books(isbn,title,author,category_id,shelf,stock,description) SELECT ?,?,?,id,?,?,? FROM categories WHERE name=? ON DUPLICATE KEY UPDATE books.id=books.id',
-      ['DEMO-' + (i + 1), title, author, shelf, stock, description, category],
+      'INSERT INTO books(isbn,title,author,category_id,shelf,stock,description) SELECT ?,?,?,id,?,3,? FROM categories WHERE name=? ON DUPLICATE KEY UPDATE books.id=books.id',
+      [code, title, author, shelf, description, category],
     );
   }
 }
@@ -236,7 +232,7 @@ async function demo() {
       await seedLoan(db, userId, {
         code,
         nis: '240102',
-        isbn: 'DEMO-2',
+        isbn: 'BK-008',
         dueDate: finish,
       });
     }
@@ -246,13 +242,13 @@ async function demo() {
       {
         code: 'DEMO-AKTIF',
         nis: '240105',
-        isbn: 'DEMO-3',
+        isbn: 'BK-005',
         dueDate: due(today),
       },
       {
         code: 'DEMO-TEPAT',
         nis: '240106',
-        isbn: 'DEMO-3',
+        isbn: 'BK-005',
         dueDate: lastSchoolDay,
         received: lastSchoolDay,
         settled: true,
@@ -260,7 +256,7 @@ async function demo() {
       {
         code: 'DEMO-TUNGGU',
         nis: '240107',
-        isbn: 'DEMO-5',
+        isbn: 'BK-002',
         dueDate: reminderDay(lastSchoolDay),
         quantity: 2,
         received: lastSchoolDay,
@@ -268,7 +264,7 @@ async function demo() {
       {
         code: 'DEMO-LUNAS',
         nis: '240108',
-        isbn: 'DEMO-6',
+        isbn: 'BK-011',
         dueDate: reminderDay(lastSchoolDay),
         received: lastSchoolDay,
         settled: true,
@@ -276,14 +272,14 @@ async function demo() {
       {
         code: 'DEMO-STOK',
         nis: '240109',
-        isbn: 'DEMO-4',
+        isbn: 'BK-007',
         dueDate: due(today),
         quantity: 3,
       },
       {
         code: 'DEMO-TANPA-WA',
         nis: '240110',
-        isbn: 'DEMO-6',
+        isbn: 'BK-009',
         dueDate: nextSchoolDay(nextSchoolDay(today)),
       },
     ];

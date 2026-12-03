@@ -702,6 +702,21 @@ td small {
 .circulation-layout {
   align-items: start;
 }
+.loan-cart {
+  @apply m-0 mb-4 grid list-none gap-2 p-0;
+}
+.loan-cart li {
+  @apply flex items-center justify-between gap-3 rounded-md border border-solid border-sipus-line bg-white px-3 py-2;
+}
+.loan-cart span {
+  @apply grid gap-0.5;
+}
+.loan-cart small {
+  @apply text-sipus-muted;
+}
+.book-selection > button {
+  margin-top: 12px;
+}
 .circulation-form,
 .circulation-layout .summary {
   border-radius: 12px;

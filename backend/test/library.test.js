@@ -72,9 +72,9 @@ after(async () => {
   fs.rmdirSync(coverDir);
 });
 test('kalender Makassar mencakup akhir pekan, libur, tahun baru dan H-1', () => {
-  assert.equal(due('2026-11-16'), '2026-11-18');
-  assert.equal(due('2026-12-24'), '2026-12-29');
-  assert.equal(due('2026-12-31'), '2027-01-06');
+  assert.equal(due('2026-11-16'), '2026-11-20');
+  assert.equal(due('2026-12-24'), '2026-12-31');
+  assert.equal(due('2026-12-31'), '2027-01-08');
   assert.equal(reminderDay('2026-11-23'), '2026-11-20');
   assert.equal(lateDays('2026-12-24', '2026-12-28'), 1);
   assert.equal(
@@ -373,7 +373,7 @@ test('uji penerima baru mempertahankan log lama dan menyiapkan satu pinjaman', a
   };
   const { id: memberId } = (await call('/members', 'POST', member)).data;
   await call('/books', 'POST', {
-    isbn: 'DEMO-1',
+    isbn: 'BK-003',
     title: 'Buku demo',
     author: 'Tim',
     total: 3,
@@ -477,48 +477,50 @@ test('perpanjangan per transaksi mengikuti libur, pratinjau, dan pengingat', asy
   const day = wita().slice(0, 10);
   let monday = shift(day, 1);
   while (new Date(monday + 'T00:00:00Z').getUTCDay() !== 1) monday = shift(monday, 1);
-  while (![0, 1, 2, 3, 4, 7, 8].every((n) => school(shift(monday, n)))) monday = shift(monday, 7);
-  const wednesday = shift(monday, 2), thursday = shift(monday, 3), friday = shift(monday, 4);
-  const nextMonday = shift(monday, 7);
+  while (due(monday) !== shift(monday, 4) ||
+      due(shift(monday, 3)) !== shift(monday, 9) ||
+      ![7, 8, 9, 10].every((n) => school(shift(monday, n)))) monday = shift(monday, 7);
+  const wednesday = shift(monday, 2), thursday = shift(monday, 3);
+  const nextMonday = shift(monday, 7), nextTuesday = shift(monday, 8), nextWednesday = shift(monday, 9);
   await pool.execute('UPDATE borrowings SET borrow_date=?,due_date=? WHERE id=?', [monday, due(monday), a]);
   await pool.execute('UPDATE borrowings SET borrow_date=?,due_date=? WHERE id=?', [thursday, due(thursday), b]);
   assert.equal((await call('/calendar/holidays/' + wednesday, 'PUT', { label: 'Rabu libur' })).status, 200);
 
   const active = async (id) => (await call('/loans/active')).data.find((loan) => loan.id === id);
-  assert.equal((await active(a)).due_date, thursday);
-  assert.equal((await active(a)).remaining_school_days, lateDays(day, thursday, { [wednesday]: 'Libur' }));
-  assert.equal((await active(b)).due_date, nextMonday);
+  assert.equal((await active(a)).due_date, nextMonday);
+  assert.equal((await active(a)).remaining_school_days, lateDays(day, nextMonday, { [wednesday]: 'Libur' }));
+  assert.equal((await active(b)).due_date, nextWednesday);
   const url = '/loans/' + a + '/extension';
   const preview = (await call(url + '?days=1')).data;
-  assert.equal(preview.due_date, friday);
+  assert.equal(preview.due_date, nextTuesday);
   assert.equal((await call(url, 'PUT', preview)).status, 200);
   assert.equal((await active(a)).extension_days, 1);
-  assert.equal((await active(b)).due_date, nextMonday);
+  assert.equal((await active(b)).due_date, nextWednesday);
 
   const correction = (await call(url + '?days=2')).data;
-  assert.equal((await call('/calendar/holidays/' + friday, 'PUT', { label: 'Jumat libur' })).status, 200);
-  assert.equal((await active(a)).due_date, nextMonday);
+  assert.equal((await call('/calendar/holidays/' + nextMonday, 'PUT', { label: 'Senin libur' })).status, 200);
+  assert.equal((await active(a)).due_date, nextWednesday);
   const stale = await call(url, 'PUT', correction);
   assert.equal(stale.status, 409);
-  assert.equal(stale.data.preview.current_due_date, nextMonday);
+  assert.equal(stale.data.preview.current_due_date, nextWednesday);
   const messages = [];
   const send = async (_, message) => {
     messages.push(message);
     return ['Diproses', 'Simulasi', 'extended-a'];
   };
-  await tick(new Date(wednesday + 'T01:00:00Z'), send, true, null, a);
-  await tick(new Date(thursday + 'T01:00:00Z'), send, true, null, a);
+  await tick(new Date(nextMonday + 'T01:00:00Z'), send, true, null, a);
+  await tick(new Date(nextTuesday + 'T01:00:00Z'), send, true, null, a);
   assert.equal(messages.length, 1);
-  assert.ok(messages[0].includes(nextMonday));
+  assert.ok(messages[0].includes(nextWednesday));
   assert.equal((await call(url, 'PUT', stale.data.preview)).status, 200);
   assert.equal((await active(a)).extension_days, 2);
   const cancel = (await call(url + '?days=0')).data;
-  assert.equal(cancel.due_date, thursday);
+  assert.equal(cancel.due_date, nextTuesday);
   assert.equal((await call(url, 'PUT', cancel)).status, 200);
   assert.equal((await active(a)).extension_days, 0);
-  assert.equal((await active(a)).due_date, thursday);
+  assert.equal((await active(a)).due_date, nextTuesday);
   assert.equal((await call('/reminders')).data.logs.find((r) => r.loan_id === a).attempts.length, 1);
-  assert.equal((await call('/calendar/holidays/' + friday, 'DELETE')).status, 200);
+  assert.equal((await call('/calendar/holidays/' + nextMonday, 'DELETE')).status, 200);
   assert.equal((await call('/calendar/holidays/' + wednesday, 'DELETE')).status, 200);
 
   await pool.execute('UPDATE borrowings SET due_date=? WHERE id=?', [day, a]);
@@ -853,4 +855,40 @@ test('petugas login dapat membuat akun petugas baru yang langsung bisa masuk', a
   const login = await call('/login', 'POST', { email: 'baru@local.test', password: 'sandi-baru-1' }, null);
   assert.equal(login.status, 200);
   assert.equal((await call('/me', 'GET', undefined, login.data.token)).data.name, 'Petugas Baru');
+});
+
+test('pinjam beberapa judul sekaligus mengikuti sisa kuota, stok, dan gagal semua bila satu item gagal', async () => {
+  const member = (await call('/members', 'POST', {
+    member_code: 'KERANJANG', name: 'Siswa keranjang', class_name: 'X', phone_owner: 'siswa', phone: '', status: 'active',
+  })).data.id;
+  const add = async (title, total) => (await call('/books', 'POST', { title, author: 'Tim', total })).data.id;
+  const a = await add('Keranjang A', 5), b = await add('Keranjang B', 5), empty = await add('Keranjang Kosong', 0);
+  const stock = async (id) => (await call('/books')).data.find((book) => book.id === id).stock;
+  assert.equal((await call('/loans', 'POST', { member_id: member, book_id: a, quantity: 1 })).status, 201);
+
+  const tooMany = await call('/loans', 'POST', { member_id: member, items: [{ book_id: a, quantity: 2 }, { book_id: b, quantity: 1 }] });
+  assert.equal(tooMany.status, 409);
+  assert.match(tooMany.data.message, /Sisa kuota: 2/);
+  const noStock = await call('/loans', 'POST', { member_id: member, items: [{ book_id: a, quantity: 1 }, { book_id: empty, quantity: 1 }] });
+  assert.equal(noStock.status, 409);
+  assert.match(noStock.data.message, /Keranjang Kosong/);
+  assert.equal(await stock(a), 4);
+  assert.equal((await call('/loans', 'POST', { member_id: member, items: [] })).status, 400);
+  assert.equal((await call('/loans', 'POST', { member_id: member, items: [{ book_id: a, quantity: 0 }] })).status, 400);
+
+  const saved = await call('/loans', 'POST', { member_id: member, items: [{ book_id: b, quantity: 1 }, { book_id: a, quantity: 1 }] });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.data.loans.length, 2);
+  assert.deepEqual(saved.data.loans.map((l) => [l.book_id, l.quantity]).sort(), [[a, 1], [b, 1]].sort());
+  assert.ok(saved.data.loans.every((l) => l.due_date === saved.data.due_date));
+  assert.equal(await stock(a), 3);
+  assert.equal(await stock(b), 4);
+  assert.equal((await call('/loans', 'POST', { member_id: member, book_id: b, quantity: 1 })).status, 409);
+
+  const other = (await call('/members', 'POST', {
+    member_code: 'KERANJANG2', name: 'Siswa keranjang dua', class_name: 'X', phone_owner: 'siswa', phone: '', status: 'active',
+  })).data.id;
+  const merged = await call('/loans', 'POST', { member_id: other, items: [{ book_id: b, quantity: 1 }, { book_id: b, quantity: 2 }] });
+  assert.equal(merged.status, 201);
+  assert.deepEqual(merged.data.loans.map((l) => [l.book_id, l.quantity]), [[b, 3]]);
 });

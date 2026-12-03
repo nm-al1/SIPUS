@@ -6,6 +6,8 @@ import {
   CalendarDays,
   Check,
   ClipboardList,
+  Plus,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import api from '../services/api';
@@ -26,6 +28,7 @@ export function Borrow({ members, books, loans, calendar, reload }) {
     [verified, verify] = useState(''),
     [bookId, setBook] = useState(''),
     [quantity, setQty] = useState('1'),
+    [cart, setCart] = useState([]),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const student = members.find((m) => m.member_code === verified && verified),
@@ -34,29 +37,42 @@ export function Borrow({ members, books, loans, calendar, reload }) {
   const debts = active.filter((l) => ['Terlambat', 'Menunggu pelunasan'].includes(l.state));
   const held = active.reduce((sum, l) => sum + (l.received_date ? 0 : l.quantity), 0);
   const remaining = Math.max(0, 3 - held);
+  const chosen = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const left = remaining - chosen;
   const eligible = student?.status === 'active' && !debts.length && remaining > 0;
   const availableBooks = books.filter((b) => !b.archived && b.stock > 0);
-  const max = Math.min(remaining, book?.stock || 0);
+  const inCart = (id) => cart.find((item) => item.book.id === id)?.quantity || 0;
+  const max = book ? Math.min(left, book.stock - inCart(book.id)) : 0;
   const validQuantity =
     book &&
     Number.isInteger(+quantity) &&
     quantity >= 1 &&
     quantity <= max;
+  function resetSelection() {
+    setBook('');
+    setQty('1');
+    setError('');
+  }
+  function addToCart() {
+    const count = Number(quantity);
+    setCart((items) => items.some((item) => item.book.id === book.id)
+      ? items.map((item) => (item.book.id === book.id ? { ...item, quantity: item.quantity + count } : item))
+      : [...items, { book, quantity: count }]);
+    resetSelection();
+  }
   async function save() {
     setBusy(true);
     setError('');
     try {
       const v = await api.post('/loans', {
         member_id: student.id,
-        book_id: book.id,
-        quantity: Number(quantity),
+        items: cart.map((item) => ({ book_id: item.book.id, quantity: item.quantity })),
       });
+      setCart([]);
       reload(
-        'Pinjaman ' +
-          v.borrow_code +
-          ' tersimpan. Jatuh tempo ' +
-          date(v.due_date) +
-          '.',
+        v.loans.length + ' pinjaman tersimpan (' +
+          v.loans.map((l) => l.borrow_code).join(', ') +
+          '). Jatuh tempo ' + date(v.due_date) + '.',
       );
     } catch (e) {
       setError(e.message);
@@ -86,9 +102,8 @@ export function Borrow({ members, books, loans, calendar, reload }) {
               onChange={(e) => {
                 setNis(e.target.value);
                 verify('');
-                setBook('');
-                setQty('1');
-                setError('');
+                setCart([]);
+                resetSelection();
               }}
             />
           </Field>
@@ -103,7 +118,10 @@ export function Borrow({ members, books, loans, calendar, reload }) {
               <p>
                 NIS {student.member_code} · {student.class_name}
               </p>
-              <p>Sedang dipegang {held} dari 3 eksemplar · Sisa kuota {remaining}</p>
+              <p>
+                Sedang dipegang {held} dari 3 eksemplar · Dipilih {chosen} · Sisa kuota{' '}
+                <b aria-live="polite">{Math.max(0, left)}</b>
+              </p>
               <Status error={!eligible}>
                 {student.status !== 'active'
                   ? 'Status siswa nonaktif.'
@@ -135,10 +153,10 @@ export function Borrow({ members, books, loans, calendar, reload }) {
         {!student && (
           <p>Verifikasi NIS siswa yang layak meminjam untuk memilih buku.</p>
         )}
-        <fieldset disabled={!eligible || busy} className="book-selection">
+        <fieldset disabled={!eligible || busy || left <= 0} className="book-selection">
           <div className="loan-fields">
             <BookPicker
-              books={availableBooks}
+              books={availableBooks.filter((b) => b.stock > inCart(b.id))}
               selected={book}
               onPick={(item) => {
                 setBook(String(item.id));
@@ -160,11 +178,15 @@ export function Borrow({ members, books, loans, calendar, reload }) {
           {book && (
             <p className={!validQuantity ? 'field-error' : undefined}>
               {!validQuantity && 'Periksa jumlah yang dipilih. '}
-              Tersedia {book.stock} eksemplar
-              {book.shelf ? ' di rak ' + book.shelf : ''}. Maksimal {max} untuk pinjaman ini.
+              Tersedia {book.stock - inCart(book.id)} eksemplar
+              {book.shelf ? ' di rak ' + book.shelf : ''}. Maksimal {Math.max(0, max)} untuk pinjaman ini.
             </p>
           )}
+          <button type="button" className="secondary" disabled={!validQuantity} onClick={addToCart}>
+            <Plus size={17} aria-hidden="true" /> Tambah ke daftar
+          </button>
         </fieldset>
+        {eligible && left <= 0 && <Status>Sisa kuota sudah terpakai semua oleh daftar pinjaman.</Status>}
       </section>
       <section className="panel summary">
         <h2 className="panel-title">
@@ -173,8 +195,6 @@ export function Borrow({ members, books, loans, calendar, reload }) {
         <dl>
           <dt>Peminjam</dt>
           <dd>{student?.name || 'Belum dipilih'}</dd>
-          <dt>Koleksi</dt>
-          <dd>{book?.title || 'Belum dipilih'}</dd>
           <dt>Tanggal pinjam</dt>
           <dd>{date(calendar.today)}</dd>
           <div className="due-preview">
@@ -184,12 +204,35 @@ export function Borrow({ members, books, loans, calendar, reload }) {
             <dd>{date(calendar.due)}</dd>
           </div>
           <dt>Jumlah</dt>
-          <dd>{quantity || 0} eksemplar</dd>
+          <dd>{chosen} eksemplar</dd>
         </dl>
+        {cart.length ? (
+          <ul className="loan-cart" aria-label="Daftar buku yang akan dipinjam">
+            {cart.map((item) => (
+              <li key={item.book.id}>
+                <span>
+                  <b>{item.book.title}</b>
+                  <small>{item.quantity} eksemplar{item.book.shelf ? ' · Rak ' + item.book.shelf : ''}</small>
+                </span>
+                <button
+                  type="button"
+                  className="icon"
+                  disabled={busy}
+                  aria-label={'Hapus ' + item.book.title + ' dari daftar'}
+                  onClick={() => setCart((items) => items.filter((x) => x.book.id !== item.book.id))}
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Belum ada buku di daftar pinjaman.</p>
+        )}
         <Status error>{error}</Status>
-        <button disabled={busy || !eligible || !validQuantity} onClick={save}>
+        <button disabled={busy || !eligible || !cart.length || left < 0} onClick={save}>
           <Check size={17} aria-hidden="true" />{' '}
-          {busy ? 'Menyimpan…' : 'Konfirmasi peminjaman'}
+          {busy ? 'Menyimpan…' : 'Konfirmasi ' + cart.length + ' judul'}
         </button>
       </section>
     </div>

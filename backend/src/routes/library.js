@@ -863,9 +863,21 @@ router.post(
   '/loans',
   wrap(async (req, res) => {
     const member = integer(req.body.member_id, 1),
-      book = integer(req.body.book_id, 1),
-      quantity = integer(req.body.quantity, 1),
       day = today();
+    // One request may hold several titles; the older single-book body still works.
+    const requested = Array.isArray(req.body.items)
+      ? req.body.items
+      : [{ book_id: req.body.book_id, quantity: req.body.quantity }];
+    check(requested.length >= 1 && requested.length <= 3, 'Pilih 1 sampai 3 judul buku.');
+    const perBook = new Map();
+    for (const item of requested) {
+      check(item && typeof item === 'object', 'Daftar buku tidak valid.');
+      const book = integer(item.book_id, 1);
+      perBook.set(book, (perBook.get(book) || 0) + integer(item.quantity, 1));
+    }
+    // Lock books in id order so two officers saving at once cannot deadlock.
+    const items = [...perBook].sort(([a], [b]) => a - b);
+    const quantity = items.reduce((sum, [, n]) => sum + n, 0);
     const result = await transaction(async (db) => {
       const holidays = await loadCalendar(db, 'FOR SHARE');
       const [m] = await rows(
@@ -890,20 +902,27 @@ router.post(
       );
       const held = debt.reduce((sum, loan) => sum + (loan.received_date ? 0 : loan.quantity), 0);
       check(held + quantity <= 3, 'Maksimal 3 eksemplar per siswa. Sisa kuota: ' + Math.max(0, 3 - held) + '.', 409);
-      const r = await rows(
-        'UPDATE books SET stock=stock-? WHERE id=? AND archived=0 AND stock>=?',
-        [quantity, book, quantity],
-        db,
-      );
-      check(r.affectedRows, 'Stok tersedia tidak mencukupi.', 409);
-      const code = 'P-' + crypto.randomUUID().slice(0, 13).toUpperCase();
       const d = due(day, holidays);
-      const loan = await rows(
-        'INSERT INTO borrowings(borrow_code,member_id,book_id,user_id,borrow_date,due_date,quantity) VALUES(?,?,?,?,?,?,?)',
-        [code, member, book, req.user.id, day, d, quantity],
-        db,
-      );
-      return { id: loan.insertId, borrow_code: code, due_date: d };
+      const saved = [];
+      for (const [book, count] of items) {
+        const r = await rows(
+          'UPDATE books SET stock=stock-? WHERE id=? AND archived=0 AND stock>=?',
+          [count, book, count],
+          db,
+        );
+        if (!r.affectedRows) {
+          const [found] = await rows('SELECT title FROM books WHERE id=?', [book], db);
+          check(false, 'Stok tersedia tidak mencukupi' + (found ? ' untuk "' + found.title + '"' : '') + '.', 409);
+        }
+        const code = 'P-' + crypto.randomUUID().slice(0, 13).toUpperCase();
+        const loan = await rows(
+          'INSERT INTO borrowings(borrow_code,member_id,book_id,user_id,borrow_date,due_date,quantity) VALUES(?,?,?,?,?,?,?)',
+          [code, member, book, req.user.id, day, d, count],
+          db,
+        );
+        saved.push({ id: loan.insertId, borrow_code: code, book_id: book, quantity: count, due_date: d });
+      }
+      return { ...saved[0], loans: saved };
     });
     res.status(201).json(result);
   }),

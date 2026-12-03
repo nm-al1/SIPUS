@@ -57,7 +57,7 @@ async function prepareLoan(day, newRecipient) {
       return previous.id;
     }
     const [[book]] = await db.execute(
-      "SELECT id FROM books WHERE isbn='DEMO-1' AND archived=0",
+      "SELECT id FROM books WHERE isbn='BK-003' AND archived=0",
     );
     const [[user]] = await db.execute(
       "SELECT id FROM users WHERE email='demo@sipus.local'",

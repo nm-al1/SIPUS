@@ -4,10 +4,10 @@ Di laptop proyek, klik dua kali **Mulai-Demo.cmd**. Launcher menyiapkan skema da
 
 ## Urutan presentasi
 
-1. Buka **Katalog** tanpa login. Cari “Jaringan”, buka detail buku, lalu tunjukkan rak dan stok.
+1. Buka **Katalog** tanpa login. Cari “Arduino”, buka detail buku, lalu tunjukkan rak dan stok. Katalog bawaan berisi 15 buku asli perpustakaan dengan kode BK-001 sampai BK-015.
 1. Buka **Presensi** dari menu beranda (`/presensi`). Ketik atau scan NIS **240101**, lalu Enter. Halaman menampilkan nama, kelas, dan jam. Ulangi NIS yang sama untuk menunjukkan "Sudah tercatat hari ini".
 2. Masuk melalui **Login petugas**. Email dan kata sandi lokal dihasilkan saat penyiapan dan tersimpan di `backend/.env.demo.local`. Buka file tersebut di editor sebelum presentasi.
-3. Di **Peminjaman**, masukkan NIS **240101**, pilih **Cek NIS**, lalu pinjam satu buku. Tunjukkan tanggal jatuh tempo dan perubahan stok di **Buku dan stok**.
+3. Di **Peminjaman**, masukkan NIS **240101**, pilih **Cek NIS**, lalu tambahkan dua buku ke daftar pinjaman dengan **Tambah ke daftar**. Sisa kuota berkurang otomatis. Hapus satu item untuk menunjukkan koreksi, lalu konfirmasi. Tunjukkan tanggal jatuh tempo dan perubahan stok di **Buku dan stok**.
 4. Buka **Pengembalian**, cari kode pinjam baru, pilih **Rincian → Catat buku diterima fisik**. Pinjaman tepat waktu langsung selesai. Riwayatnya tersedia melalui filter **Selesai**.
 5. Coba pinjam dengan NIS **240102**. Siswa contoh memiliki transaksi terlambat **DEMO-DENDA**. Buka transaksi itu, catat penerimaan fisik, lalu perlihatkan bahwa stok masih terpinjam dan denda masih terutang. Setelah menerima uang, pilih **Konfirmasi pembayaran tunai**. Kini siswa dapat meminjam lagi dan stok kembali tersedia. Skenario ini memakai satu transaksi persisten. Jika sudah diselesaikan saat latihan, siapkan transaksi contoh baru untuk presentasi dengan `npm run demo:denda` di folder backend.
 6. Di **Buku dan stok**, scan atau ketik ISBN buku di kolom **Scan atau ketik ISBN**. Buku terdaftar langsung terbuka dengan stoknya. ISBN baru membuka form tambah yang terisi dari data internet jika tersedia.
@@ -35,7 +35,7 @@ Baris WhatsApp Aulia memakai bukti uji yang sudah dikonfirmasi pada database lap
 
 ## Aturan yang digunakan saat demo
 
-Masa pinjam tiga hari sekolah menghitung hari pinjam sebagai hari pertama jika hari itu hari sekolah. Kalender Makassar melewati Sabtu, Minggu, dan libur nasional yang tercantum pada SKB 2026–2027. Cuti bersama dan libur khusus sekolah dapat berbeda menurut kalender mitra. Perbarui daftar di `backend/src/utils/calendar.js` untuk tahun berikutnya. [Libur nasional 2026](https://www2.kemenkopmk.go.id/pemerintah-tetapkan-17-hari-libur-nasional-dan-8-cuti-bersama-tahun-2026) · [Libur nasional 2027](https://www2.kemenkopmk.go.id/node/6441)
+Masa pinjam lima hari sekolah menghitung hari pinjam sebagai hari pertama jika hari itu hari sekolah. Kalender Makassar melewati Sabtu, Minggu, dan libur nasional yang tercantum pada SKB 2026–2027. Cuti bersama dan libur khusus sekolah dapat berbeda menurut kalender mitra. Perbarui daftar di `backend/src/utils/calendar.js` untuk tahun berikutnya. [Libur nasional 2026](https://www2.kemenkopmk.go.id/pemerintah-tetapkan-17-hari-libur-nasional-dan-8-cuti-bersama-tahun-2026) · [Libur nasional 2027](https://www2.kemenkopmk.go.id/node/6441)
 
 Denda demo Rp2.000 × jumlah buku × hari sekolah terlambat. Sebagai asumsi demo, denda berhenti bertambah saat buku diterima secara fisik. Petugas melunasi seluruh denda untuk menutup transaksi. Satu transaksi mencatat satu judul dengan satu atau beberapa eksemplar yang dikembalikan bersama. Konfirmasi kebijakan ini dengan mitra sebelum penggunaan operasional.
 
