@@ -121,11 +121,21 @@ hr {
   object-fit: contain;
 }
 .brand span {
-  border-left: 1px solid #435f72;
+  display: grid;
+  gap: 2px;
+  border-left: 1px solid #ffffff2e;
   padding-left: 15px;
-  font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.25;
+}
+.brand span strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.brand span small {
+  font-size: 11.5px;
   font-weight: 500;
+  color: #bdd3e2;
 }
 .publicbar,
 footer,
@@ -139,34 +149,59 @@ aside {
 .publicbar > div,
 .publicmain,
 .hero-inner,
-.publicfooter > div {
+.footer-grid,
+.footer-bottom {
   max-width: 1376px;
   margin: auto;
 }
+.publicbar {
+  background: #0c2a3ff0;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #ffffff14;
+  box-shadow: 0 6px 24px #071e2e40;
+}
 .publicbar > div {
-  @apply flex items-center justify-between gap-6 min-h-[84px] py-3 px-[34px];
+  @apply flex items-center justify-between gap-6 min-h-[76px] py-3 px-[34px];
 }
 .publicbar nav {
-  @apply flex items-center gap-1 rounded-[10px] bg-[#08202f] p-1;
+  @apply flex items-center gap-2;
 }
 .publicbar nav a {
-  @apply whitespace-nowrap rounded-[7px] px-[14px] py-[10px] text-[14px] text-[#cfe3ef];
+  @apply relative whitespace-nowrap px-3 py-[10px] text-[14.5px] font-medium text-[#cfe3ef];
+}
+.publicbar nav a::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #7dd3fc;
+  transform: scaleX(0);
+  transition: transform 160ms var(--ease-sipus);
 }
 .publicbar nav a:hover,
 .publicbar nav a[aria-current='page'] {
-  background: #1b3d57;
   color: #fff;
   text-decoration: none;
 }
+.publicbar nav a:hover::after,
+.publicbar nav a[aria-current='page']::after {
+  transform: scaleX(1);
+}
 .publicbar .staff-entry {
-  padding-inline: 16px;
-  border: 1px solid #8ab8d4;
-  border-radius: 8px;
-  background: transparent;
+  padding-inline: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef6fb;
+  color: #0c2a3f;
+  font-weight: 600;
   white-space: nowrap;
 }
 .publicbar .staff-entry:hover {
-  background: #1b3d57;
+  background: #fff;
+  text-decoration: none;
 }
 .publicmain {
   padding: 40px 34px 56px;
@@ -295,15 +330,60 @@ aside {
 }
 .publicfooter {
   padding: 0;
-  border-top: 1px solid #22465f;
+  border-top: 4px solid #0284c7;
 }
-.publicfooter > div {
-  @apply flex flex-wrap items-center justify-between gap-x-8 gap-y-5 px-[34px] py-8;
+.footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 40px;
+  padding: 48px 34px 36px;
+}
+.footer-about p {
+  max-width: 380px;
+  margin: 18px 0 0;
+  color: #bdd3e2;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.publicfooter h2 {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7dd3fc;
 }
 .publicfooter nav {
-  @apply flex flex-wrap gap-x-7 gap-y-3;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.publicfooter address {
+  font-style: normal;
+}
+.publicfooter address p {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: #cfe3ef;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.publicfooter address svg {
+  flex: none;
+  margin-top: 3px;
+  color: #7dd3fc;
+}
+.footer-bottom {
+  @apply flex flex-wrap items-center justify-between gap-4 px-[34px] py-5;
+  border-top: 1px solid #ffffff1a;
+}
+.footer-bottom small {
+  color: #bdd3e2;
+  font-size: 13px;
 }
 .publicfooter nav a,
+.publicfooter address a,
 .publicfooter .back-to-top {
   color: #eef6fb;
   font-size: 14px;
@@ -982,8 +1062,13 @@ details summary {
     gap: 24px;
     padding: 20px;
   }
-  .publicfooter > div {
-    padding: 24px 18px;
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 32px 18px 24px;
+  }
+  .footer-bottom {
+    padding: 18px;
   }
   .paper {
     padding: 16px;

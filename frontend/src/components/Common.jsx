@@ -14,9 +14,8 @@ export function Brand({ school = false }) {
       <img src={wordmark} alt="SIPUS" />
       {school && (
         <span>
-          SMK Mutiara Ilmu
-          <br />
-          Makassar
+          <strong>SMKS Mutiara Ilmu</strong>
+          <small>Perpustakaan Sekolah · Makassar</small>
         </span>
       )}
     </Link>

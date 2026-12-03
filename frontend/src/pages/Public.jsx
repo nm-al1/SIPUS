@@ -17,6 +17,7 @@ import {
   EyeOff,
   LogIn,
   MapPin,
+  Phone,
 } from 'lucide-react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
@@ -120,13 +121,26 @@ function PublicFooter() {
   const staff = staffLink();
   return (
     <footer className="publicfooter">
-      <div>
-        <Brand school />
+      <div className="footer-grid">
+        <div className="footer-about">
+          <Brand school />
+          <p>Cari buku, cek stok dan lokasi rak, lalu pinjam langsung di perpustakaan dengan NIS.</p>
+        </div>
         <nav aria-label="Navigasi footer">
+          <h2>Jelajahi</h2>
+          <Link to="/">Beranda</Link>
           <Link to="/katalog">Katalog buku</Link>
           <RulesLink />
           <Link to={staff.to}>{staff.label}</Link>
         </nav>
+        <address>
+          <h2>Kontak</h2>
+          <p><MapPin size={16} aria-hidden="true" /> Jln. Pa’bongkaya, Kel. Laikang, Kec. Biringkanaya, Kota Makassar, Sulawesi Selatan 90243</p>
+          <p><Phone size={16} aria-hidden="true" /> <a href="tel:+62411552874">(0411) 552874</a></p>
+        </address>
+      </div>
+      <div className="footer-bottom">
+        <small>© {new Date().getFullYear()} Perpustakaan SMKS Mutiara Ilmu Makassar · SIPUS Digital</small>
         <Link className="back-to-top" to="/#atas">
           Kembali ke atas <ArrowUp size={16} aria-hidden="true" />
         </Link>
