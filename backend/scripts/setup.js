@@ -112,6 +112,11 @@ async function setup() {
     await db.query(`CREATE TABLE IF NOT EXISTS login_failures (
       id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(100) NOT NULL, failed_at DATETIME NOT NULL,
       KEY login_failures_email (email, failed_at))`);
+    const [failureColumns] = await db.query('SHOW COLUMNS FROM login_failures');
+    if (!failureColumns.some((x) => x.Field === 'ip')) {
+      await db.query("ALTER TABLE login_failures ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''");
+      await db.query('ALTER TABLE login_failures ADD KEY login_failures_ip (ip, failed_at)');
+    }
     await db.query(`CREATE TABLE IF NOT EXISTS attendance (
       id INT AUTO_INCREMENT PRIMARY KEY, member_id INT NOT NULL, day DATE NOT NULL, checked_at DATETIME NOT NULL,
       UNIQUE KEY attendance_member_day (member_id, day), KEY attendance_day (day),

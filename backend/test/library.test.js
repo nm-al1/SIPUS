@@ -945,3 +945,18 @@ test('sesi monitor presensi hanya bisa mencatat kehadiran', async () => {
   assert.equal((await call('/logout', 'POST', {}, kiosk)).status, 200);
   assert.equal((await call('/attendance', 'POST', { nis: 'KIOSK1' }, kiosk)).status, 401);
 });
+
+test('login dibatasi per alamat IP walau email berganti-ganti, dan header keamanan terpasang', async () => {
+  await pool.execute('DELETE FROM login_failures');
+  for (let i = 0; i < 30; i++)
+    assert.equal((await call('/login', 'POST', { email: 'acak' + i + '@local.test', password: 'salah-uji-1' }, null)).status, 401);
+  assert.equal((await call('/login', 'POST', { email: 'test@local', password: 'test-password' }, null)).status, 429);
+  await pool.execute('DELETE FROM login_failures');
+  assert.equal((await call('/login', 'POST', { email: 'test@local', password: 'test-password' }, null)).status, 200);
+
+  const res = await fetch(base + '/api/health');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(res.headers.get('x-powered-by'), null);
+});

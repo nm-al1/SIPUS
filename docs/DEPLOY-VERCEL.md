@@ -66,6 +66,12 @@ Masih di jendela dengan variabel TiDB (langkah 2), jalankan `node scripts/create
 - Buka **Monitor presensi**, login, lalu pastikan menu petugas tidak bisa dibuka dari tab monitor.
 - Di Vercel, buka **Settings → Cron Jobs** dan pastikan `/api/cron/reminders` terdaftar.
 
+## Keamanan
+
+- Header keamanan (CSP ketat, anti-iframe, nosniff, referrer, permissions) diatur di blok `headers` pada `vercel.json`; server lokal memakai nilai yang sama di `backend/src/utils/security-headers.js`. Ubah keduanya bersamaan.
+- Login dibatasi 10 kali gagal per email dan 30 kali gagal per alamat IP dalam 15 menit.
+- Setiap kali ada kolom atau tabel baru, jalankan `npm run setup` ke TiDB **sebelum** push, supaya versi online yang baru tidak error.
+
 ## Batasan
 
 - Paket Hobby Vercel menjalankan cron sekali sehari. Pengingat dikirim antara 09.00 dan 09.59 WITA, bukan tepat pukul 09.00.

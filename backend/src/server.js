@@ -7,6 +7,10 @@ const reminders = require('./reminders');
 const { coverPrefix, coverFolder, coverName } = require('./utils/book-covers');
 const { successResponse, errorResponse } = require('./utils/response');
 const app = express();
+app.disable('x-powered-by');
+// Behind Vercel the client address arrives in X-Forwarded-For; req.ip needs this to read it.
+app.set('trust proxy', 1);
+app.use(require('./utils/security-headers'));
 app.use(cors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
 app.use(express.json({ limit: '64kb' }));
 app.get(

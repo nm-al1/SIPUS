@@ -88,15 +88,21 @@ router.post(
   wrap(async (req, res) => {
     const email = str(req.body.email, 100, 'Email').toLowerCase();
     // Online the login is public, so slow down password guessing per account.
+    const ip = String(req.ip || '').slice(0, 45);
     const [recent] = await rows(
+      'SELECT COUNT(*) byIp FROM login_failures WHERE ip=? AND failed_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE',
+      [ip],
+    );
+    const [account] = await rows(
       'SELECT COUNT(*) n FROM login_failures WHERE email=? AND failed_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE',
       [email],
     );
-    check(Number(recent.n) < 10, 'Terlalu banyak percobaan masuk. Coba lagi 15 menit lagi.', 429);
+    // 10 misses lock one account; 30 misses from one address lock that address, whatever emails it tries.
+    check(Number(account.n) < 10 && Number(recent.byIp) < 30, 'Terlalu banyak percobaan masuk. Coba lagi 15 menit lagi.', 429);
     const [user] = await rows('SELECT * FROM users WHERE email=?', [email]);
     const valid = user && typeof req.body.password === 'string' &&
       (await bcrypt.compare(req.body.password, user.password));
-    if (!valid) await rows('INSERT INTO login_failures(email,failed_at) VALUES(?,UTC_TIMESTAMP())', [email]);
+    if (!valid) await rows('INSERT INTO login_failures(email,ip,failed_at) VALUES(?,?,UTC_TIMESTAMP())', [email, ip]);
     check(valid, 'Email atau kata sandi salah.', 401);
     await rows('DELETE FROM login_failures WHERE email=? OR failed_at<UTC_TIMESTAMP()-INTERVAL 1 DAY', [email]);
     const token = crypto.randomBytes(32).toString('hex');
