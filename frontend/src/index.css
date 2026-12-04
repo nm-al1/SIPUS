@@ -1333,3 +1333,11 @@ details summary {
   .letterhead strong { font-size: 15px; }
   .letterhead small { font-size: 8.5px; }
 }
+
+.scanner-video {
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 10px;
+  background: #0c2a3f;
+  object-fit: cover;
+}

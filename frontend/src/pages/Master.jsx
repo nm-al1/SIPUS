@@ -11,6 +11,7 @@ import {
   matches,
 } from '../components/Common';
 import api from '../services/api';
+import BarcodeScanner from '../components/BarcodeScanner';
 import BookCover from '../components/BookCover';
 import BookCoverField from '../components/BookCoverField';
 import BookBatch from '../components/BookBatch';
@@ -93,11 +94,11 @@ export default function Master({ students = false, data, classes = [], reload })
       setBusy(false);
     }
   }
-  async function lookup(e) {
-    e.preventDefault();
+  async function lookup(e, code = scan) {
+    e?.preventDefault();
     setScanNote('');
     try {
-      const result = await api.get('/books/lookup', { params: { isbn: scan } });
+      const result = await api.get('/books/lookup', { params: { isbn: code } });
       setScan('');
       if (result.found) return begin(result.book);
       const hint = result.suggestion;
@@ -208,6 +209,7 @@ export default function Master({ students = false, data, classes = [], reload })
               autoComplete="off" required placeholder="Arahkan scanner ke barcode buku" />
           </Field>
           <button><ScanBarcode size={18} aria-hidden="true" /> Cari ISBN</button>
+          <BarcodeScanner onScan={(code) => lookup(null, code)} />
         </form>
       )}
       <Status>{scanNote}</Status>
